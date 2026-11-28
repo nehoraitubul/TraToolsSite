@@ -421,6 +421,7 @@ const TTData = (function () {
       if (r.troops) { V.troops = r.troops; if (r.seen) V.troopsSeen = r.seen; }
       if (r.stock) V.stock = r.stock; if (r.cap) V.cap = r.cap; if (r.prod) V.prod = r.prod; if (r.freeCrop != null) V.freeCrop = r.freeCrop; if (r.serverEpoch) V.at = r.serverEpoch;
       if (r.tribe) V.tribe = r.tribe;
+      if (typeof r.utcOffsetH === 'number' && isFinite(r.utcOffsetH)) { S.account = S.account || {}; S.account.utcOff = r.utcOffsetH; }   // שעון השרת – לתזמון התקפות
       if (r.type === 'dorf2' && r.buildings) { for (const k in r.buildings) V.L[k] = r.buildings[k]; V.L.crannies = (r.crannies || []).slice(); msg.push(`${V.name}: מבנים`); }
       if (r.type === 'dorf1' && r.fields && r.fields.length === 18) { V.FT = r.fields.map(f => f.t); r.fields.forEach((f, i) => { V.L['f' + i] = f.l; }); msg.push(`${V.name}: שדות${r.troops ? ' + כוחות' : ''}`); }
     }
@@ -446,13 +447,13 @@ const TTData = (function () {
 
 // ---- סרגל האתר: 5 טאבים שווים + שורת כלים (סנכרון, ייבוא קובץ, תוסף). זהה בכל הדפים.
 (function () {
-  const PAGES = [['index.html', 'הקרופר'], ['cp.html', 'הכפרים'], ['oases.html', 'נאות'], ['catapults.html', 'קטפולטות'], ['transfers.html', 'משלוחים'], ['simulator.html', 'תחילת משחק']];
+  const PAGES = [['index.html', 'הקרופר'], ['cp.html', 'הכפרים'], ['oases.html', 'נאות'], ['catapults.html', 'קטפולטות'], ['attacks.html', 'תזמון'], ['transfers.html', 'משלוחים'], ['simulator.html', 'תחילת משחק']];
   const PENDING = 'tt-import-pending';
   const here = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
   const css = `
 .sitenav{position:sticky;top:0;z-index:10;width:100vw;margin:-20px calc(50% - 50vw) 16px;padding:8px 16px 6px;background:var(--bg);border-bottom:2px solid var(--line);box-sizing:border-box}
 .sitenav .tabs,.sitenav .bar{max-width:1100px;margin-inline:auto}
-.sitenav .tabs{display:grid;grid-template-columns:repeat(6,1fr);gap:6px}
+.sitenav .tabs{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
 .sitenav .tabs a{display:flex;align-items:center;justify-content:center;text-align:center;min-height:40px;padding:5px 4px;font-size:.95rem;font-weight:700;line-height:1.15;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--fg);text-decoration:none}
 .sitenav .tabs a:hover{border-color:var(--accent);color:var(--accent)}
 .sitenav .tabs a[aria-current="page"]{background:var(--accent);border-color:var(--accent);color:#fff}
@@ -471,7 +472,7 @@ const TTData = (function () {
 .subtabs button[aria-selected="true"]{background:var(--accent-soft,#e8eef7);border-color:var(--accent);color:var(--accent);font-weight:700}
 section[data-sub][hidden]{display:none}
 @media(max-width:480px){.subtabs button{font-size:.82rem;padding:5px 8px}}
-@media(max-width:480px){.sitenav .tabs{gap:3px}.sitenav .tabs a{font-size:.7rem;min-height:38px;padding:3px 1px;border-radius:7px}.sitenav .bar .brand{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:.95rem;color:var(--accent);letter-spacing:.2px}
+@media(max-width:480px){.sitenav .tabs{gap:3px;grid-template-columns:repeat(4,1fr)}.sitenav .tabs a{font-size:.74rem;min-height:32px;padding:3px 1px;border-radius:7px}.sitenav .bar .brand{display:inline-flex;align-items:center;gap:5px;font-weight:700;font-size:.95rem;color:var(--accent);letter-spacing:.2px}
 .sitenav .bar .brand .logo{display:block}
 .sitenav .bar .tbtn{padding:4px 8px;font-size:.8rem}}`;
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
