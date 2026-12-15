@@ -10,111 +10,167 @@
 <style>
 :root {
   --bg: #f7f7f8; --surface: #ffffff; --fg: #1f2329; --muted: #5f6570; --line: #dfe2e7; --accent: #2f5d9a; --accent-soft: #e8eef7; --cp: #9a5b00; --cp-soft: #fbefd9; --warn: #a3332a; --warn-soft: #fbe5e2; --ok: #2b7a3b; --ok-soft: #e6f4e8;
+  --t-real: #b3261e; --t-fake: #6b7280; --t-clear: #c2410c; --t-chief: #7c3aed; --t-anti: #0e7490; --t-cata: #92400e; --t-scout: #15803d;
   --body: Arial, Helvetica, sans-serif;
 }
 @media (prefers-color-scheme: dark) { :root {
-  --bg: #15171a; --surface: #1d2024; --fg: #e6e8eb; --muted: #9aa1ab; --line: #30353c; --accent: #8fb6ea; --accent-soft: #223047; --cp: #f0b24a; --cp-soft: #3a2c12; --warn: #ef8f80; --warn-soft: #3d221d; --ok: #7fd48f; --ok-soft: #1f3a25; color-scheme: dark; } }
+  --bg: #15171a; --surface: #1d2024; --fg: #e6e8eb; --muted: #9aa1ab; --line: #30353c; --accent: #8fb6ea; --accent-soft: #223047; --cp: #f0b24a; --cp-soft: #3a2c12; --warn: #ef8f80; --warn-soft: #3d221d; --ok: #7fd48f; --ok-soft: #1f3a25; color-scheme: dark;
+  --t-real: #f2867c; --t-fake: #a3a9b4; --t-clear: #fb923c; --t-chief: #b79cf7; --t-anti: #5cc8dc; --t-cata: #e0a458; --t-scout: #6fd08e; } }
 * { box-sizing: border-box; }
 html, body { margin: 0; }
 body { background: var(--bg); color: var(--fg); font-family: var(--body); font-size: 15px; line-height: 1.45; direction: rtl; padding-inline: 16px; padding-block: 20px 60px; }
 .wrap { max-width: 1100px; margin: 0 auto; }
 h1 { font-weight: 700; font-size: 1.9rem; margin: 0 0 2px; }
-h2 { font-weight: 700; font-size: 1.1rem; margin: 0 0 10px; }
+h2 { font-weight: 700; font-size: 1.1rem; margin: 0; }
 .sub { color: var(--muted); margin: 0 0 14px; max-width: 75ch; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin-bottom: 14px; }
-.row2 { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; }
-label.f { display: flex; flex-direction: column; gap: 3px; font-size: .85rem; color: var(--muted); }
+.row2 { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; }
+.between { justify-content: space-between; align-items: center; }
+label.f { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; color: var(--muted); }
 label.c { display: inline-flex; gap: 6px; align-items: center; font-size: .9rem; }
 input, select, button { font: inherit; color: var(--fg); }
-input, select { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; }
-input[type=number] { width: 5.5em; font-variant-numeric: tabular-nums; }
-input.xy { width: 4.6em; }
+input, select { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 5px 7px; min-width: 0; }
+input[type=number] { width: 5em; font-variant-numeric: tabular-nums; }
 button { background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; cursor: pointer; }
 button.small { padding: 3px 9px; font-size: .82rem; }
+button.ico { padding: 3px 7px; font-size: .85rem; min-width: 2em; }
 button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
-.note { color: var(--muted); font-size: .85rem; }
+button.danger { color: var(--warn); border-color: var(--warn); }
+button.danger.armed { background: var(--warn); color: #fff; font-weight: 700; }
+button[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 700; }
+.note { color: var(--muted); font-size: .82rem; }
 .hidden { display: none !important; }
-.clock { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.05rem; }
-.chips { display: flex; flex-wrap: wrap; gap: 5px; }
-.chips button { font-size: .85rem; padding: 4px 10px; border-radius: 999px; }
-.chips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
-.chips button .v { opacity: .7; font-size: .75rem; margin-inline-start: 3px; }
-.wave { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; margin-bottom: 10px; background: var(--bg); }
-.wave .head { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin-bottom: 8px; }
-.wave .num { font-weight: 700; font-size: 1.1rem; min-width: 1.6em; }
-.wave .sub2 { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: end; margin-top: 8px; }
-.sched { display: flex; flex-direction: column; gap: 8px; }
-.srow { display: grid; grid-template-columns: 2.2em 1fr auto; gap: 4px 12px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-.srow .n { font-weight: 700; font-size: 1.2rem; text-align: center; }
-.srow .what b { font-size: 1.05rem; }
-.srow .cd { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.6rem; text-align: left; white-space: nowrap; }
-.srow .cd small { display: block; font-size: .75rem; font-weight: 400; color: var(--muted); text-align: left; }
-.srow.next { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
-.srow.soon .cd { color: var(--cp); }
-.srow.now .cd { color: var(--warn); }
-.srow.now { background: var(--warn-soft); }
-.srow.past { opacity: .55; }
-.srow.late { background: var(--warn-soft); }
-.srow.late .cd { color: var(--warn); font-size: 1.05rem; }
-.send { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 1.15rem; }
-.facts { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.chip { font-size: .82rem; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.clock { font-variant-numeric: tabular-nums; font-weight: 700; }
+.xy { direction: ltr; unicode-bidi: isolate; font-variant-numeric: tabular-nums; }
+.chip { display: inline-block; font-size: .8rem; padding: 2px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
 .chip.w { background: var(--warn-soft); color: var(--warn); }
 .chip.c { background: var(--cp-soft); color: var(--cp); }
+.facts { display: flex; flex-wrap: wrap; gap: 5px; }
+
+/* תגיות */
+.tag { display: inline-block; font-size: .75rem; font-weight: 700; padding: 1px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap; line-height: 1.5; }
+.tag-real { color: var(--t-real); } .tag-fake { color: var(--t-fake); border-style: dashed; } .tag-clear { color: var(--t-clear); } .tag-chief { color: var(--t-chief); } .tag-anti { color: var(--t-anti); } .tag-cata { color: var(--t-cata); } .tag-scout { color: var(--t-scout); }
+select.tagsel { font-weight: 700; font-size: .82rem; border-radius: 999px; padding: 3px 6px; border-width: 1.5px; border-color: currentColor; }
+
+/* הבא בתור */
+.next { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; border: 2px solid var(--accent); border-radius: 10px; padding: 10px 12px; margin: 10px 0; background: var(--accent-soft); }
+.next .lbl { font-size: .78rem; color: var(--muted); }
+.next .who { font-weight: 700; font-size: 1.05rem; }
+.next .cd { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 2rem; line-height: 1.1; text-align: left; }
+.next.soon .cd { color: var(--cp); } .next.now { border-color: var(--warn); background: var(--warn-soft); } .next.now .cd { color: var(--warn); }
+.next .more { grid-column: 1 / -1; font-size: .82rem; color: var(--muted); }
+
+/* לוח השליחה */
+.sched { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.srow { display: grid; grid-template-columns: 5.6em 1fr 5.4em 6.6em 2.2em; grid-template-areas: "tag what send cd ok"; gap: 2px 10px; align-items: center; padding: 7px 10px; border-top: 1px solid var(--line); }
+.srow:first-child { border-top: 0; }
+.srow .tg { grid-area: tag; } .srow .what { grid-area: what; min-width: 0; } .srow .snd { grid-area: send; font-variant-numeric: tabular-nums; font-weight: 700; }
+.srow .cd { grid-area: cd; font-variant-numeric: tabular-nums; font-weight: 700; text-align: left; white-space: nowrap; }
+.srow .ok { grid-area: ok; }
+.srow .what b { font-weight: 700; }
+.srow .what .note { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.srow.isnext { background: var(--accent-soft); }
+.srow.soon .cd { color: var(--cp); } .srow.now .cd { color: var(--warn); }
+.srow.late { background: var(--warn-soft); } .srow.late .cd { color: var(--warn); font-size: .82rem; }
+.srow.done { opacity: .45; } .srow.done .what b { text-decoration: line-through; }
+.srow.err { color: var(--warn); }
+.sbad { padding: 7px 10px; border-top: 1px solid var(--line); font-size: .85rem; color: var(--warn); }
+.okbtn { padding: 2px 0; width: 2em; font-size: .9rem; }
+.okbtn[aria-pressed="true"] { background: var(--ok-soft); border-color: var(--ok); color: var(--ok); }
+.filters { display: flex; flex-wrap: wrap; gap: 5px; margin: 8px 0; }
+.filters button { font-size: .8rem; padding: 3px 10px; border-radius: 999px; }
+
+/* עורך */
+.tgt { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; background: var(--bg); }
+.tgt > .th { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 8px 10px; }
+.tgt > .th .tn { font-weight: 700; font-size: 1rem; }
+.tgt > .th .grow { flex: 1; }
+.tgt .tbody { padding: 0 10px 10px; }
+.tgt .tset { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: end; padding: 8px 0; border-top: 1px dashed var(--line); }
+.wv { display: grid; grid-template-columns: 1.4em 7.2em minmax(7em, 1fr) minmax(7em, 1fr) minmax(9em, auto) auto; gap: 6px; align-items: center; padding: 6px 0; border-top: 1px solid var(--line); }
+.wv .i { font-weight: 700; color: var(--muted); text-align: center; }
+.wv select { width: 100%; }
+.wv .inf { font-size: .8rem; color: var(--muted); font-variant-numeric: tabular-nums; }
+.wv .inf b { color: var(--fg); }
+.wv .inf.bad { color: var(--warn); }
+.wv .acts { display: flex; gap: 4px; justify-content: flex-end; }
+.adv { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: end; padding: 6px 8px 8px; border-radius: 8px; background: var(--surface); border: 1px solid var(--line); }
+.adv input[type=text] { width: 7em; }
+.addrow { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pv { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+.pv button { font-size: .82rem; padding: 4px 10px; border-radius: 999px; }
+.pv button.have { opacity: .5; }
 details > summary { cursor: pointer; }
 .why { margin: 0; padding-inline-start: 1.2em; } .why li { margin: 3px 0; }
-@media (max-width: 480px) { body { font-size: 14px; } .srow { grid-template-columns: 1.6em 1fr; } .srow .cd { grid-column: 1 / -1; text-align: right; font-size: 1.4rem; } .srow .cd small { text-align: right; } }
+
+@media (max-width: 700px) {
+  .srow { grid-template-columns: auto 1fr auto; grid-template-areas: "tag what ok" "send send cd"; }
+  .srow .snd { font-size: .9rem; }
+  .srow .cd { font-size: 1.15rem; }
+  .wv { grid-template-columns: 1.2em 1fr 1fr; }
+  .wv .tagc { grid-column: 2; } .wv .vc { grid-column: 3; }
+  .wv .uc { grid-column: 2; grid-row: 2; } .wv .acts { grid-column: 3; grid-row: 2; justify-content: flex-start; }
+  .wv .inf { grid-column: 2 / -1; grid-row: 3; }
+  .wv .adv { grid-row: 4; }
+  .srow .what .note { white-space: normal; }
+  .adv { grid-column: 1 / -1; }
+}
+@media (max-width: 480px) { body { font-size: 14px; } h1 { font-size: 1.6rem; } .next .cd { font-size: 1.6rem; } }
 </style>
 </head>
 <body>
 <div class="wrap">
   <nav class="sitenav"></nav>
   <h1>תזמון התקפות</h1>
-  <p class="sub">כמה כפרים, נחיתה אחת: בוחרים מטרה ושעת נחיתה, ומקבלים לכל כפר מתי לשלוח – בשעון השרת – עם טיימר שיורד.</p>
+  <p class="sub">כמה מטרות, כמה כפרים, נחיתה אחת. לכל גל: מאיזה כפר, היחידה האיטית ותגית (אמיתי / פייק / ניקוי...). הלוח מסדר הכל לפי שעת שליחה, עם טיימר.</p>
 
   <div class="card">
-    <div class="row2" style="justify-content:space-between">
-      <h2 style="margin:0">לוח השליחה</h2>
-      <span class="note">שעון השרת עכשיו: <span class="clock" id="srvNow">—</span> <span class="note">(תשווה לשעון במשחק)</span></span>
+    <div class="row2 between">
+      <h2>לוח השליחה</h2>
+      <span class="note">שעון השרת: <span class="clock" id="srvNow">—</span></span>
     </div>
-    <div class="facts" id="sumFacts"></div>
-    <div class="sched" id="sched" style="margin-top:10px"></div>
+    <div class="facts" id="sumFacts" style="margin-top:8px"></div>
+    <div id="nextBox"></div>
+    <div class="filters" id="filters"></div>
+    <div class="sched" id="sched"></div>
     <div class="row2" style="margin-top:10px">
       <label class="c"><input type="checkbox" id="beep"> צפצוף ב-10 השניות האחרונות</label>
-      <button type="button" class="small" id="copyPlan">📋 העתק את התוכנית</button><span class="note" id="copyMsg"></span>
+      <label class="c"><input type="checkbox" id="hideDone"> הסתר מה שנשלח</label>
+      <button type="button" class="small" id="copyPlan">📋 העתק תוכנית</button><span class="note" id="copyMsg"></span>
     </div>
   </div>
 
   <div class="card">
-    <h2>המטרה והנחיתה</h2>
-    <div class="row2">
-      <label class="f">חיפוש במפה<input type="text" id="tSearch" list="tList" placeholder="שם כפר / שחקן" style="width:14em"></label>
-      <datalist id="tList"></datalist>
-      <label class="f">קואורדינטות (x|y) – אפשר להדביק מהמשחק<input type="text" id="txy" dir="ltr" placeholder="70|-182" style="width:9em;text-align:left"></label>
-      <span class="note" id="tName"></span>
+    <div class="row2 between">
+      <h2>התוכנית</h2>
+      <button type="button" class="small danger" id="clearAll">🗑 תוכנית חדשה</button>
     </div>
-    <div class="row2" style="margin-top:12px">
-      <label class="f">שעת נחיתה (שעון השרת)<input type="datetime-local" id="land" step="1"></label>
-      <label class="f">שניות בין גל לגל<input type="number" id="gap" min="0" max="600" value="1"></label>
+    <div class="row2" style="margin-top:10px">
+      <label class="f">נחיתה לכולם (שעון השרת)<input type="datetime-local" id="land" step="1"></label>
+      <label class="f">שניות בין גלים<input type="number" id="gap" min="0" max="600" value="1"></label>
       <label class="f">שעון השרת (UTC±)<input type="number" id="utc" step="0.5" min="-12" max="14"></label>
       <span class="note" id="utcNote"></span>
     </div>
-  </div>
-
-  <div class="card">
-    <h2>הגלים</h2>
-    <p class="note" style="margin:0 0 8px">סדר הנחיתה = סדר הגלים כאן (גל 1 נוחת ראשון). לכל גל: מאיזה כפר ואילו סוגי יחידות – המהירות של האיטית קובעת.</p>
-    <div id="waves"></div>
-    <button type="button" id="addWave">+ גל נוסף</button>
+    <div class="row2" style="margin-top:12px">
+      <label class="f">הוסף כפרים של שחקן<input type="text" id="pSearch" list="pList" placeholder="שם שחקן" style="width:12em"></label>
+      <datalist id="pList"></datalist>
+      <label class="f">או כפר / קואורדינטות<input type="text" id="tAdd" list="tList" placeholder="שם כפר או 70|-182" style="width:14em"></label>
+      <datalist id="tList"></datalist>
+      <button type="button" id="tAddBtn">+ מטרה</button>
+    </div>
+    <div class="pv" id="pVillages"></div>
+    <div id="targets" style="margin-top:12px"></div>
   </div>
 
   <details class="card"><summary><b>איך זה מחושב ומה לבדוק</b></summary>
     <ul class="why note" style="margin-top:8px">
-      <li>מרחק = קו ישר על המפה (המפה מתעגלת בקצוות, 401×401). זמן = מרחק ÷ מהירות היחידה האיטית בגל.</li>
-      <li>כיכר אימונים: +20% לכל רמה, רק על המרחק אחרי 20 המשבצות הראשונות. מגפי שכיר החרב (+25/50/75%) מתווספים לכיכר, גם הם רק אחרי 20 – ורק כשהגיבור הולך עם הגל. ארטיפקט מהירות (×1.5 / ×2) על כל הדרך.</li>
+      <li>כל המטרות נוחתות בשעה אחת. במטרה, הגל הראשון נוחת בשעה הזו וכל גל אחריו +"שניות בין גלים" (בסדר שברשימה). אפשר לתת למטרה שעת נחיתה משלה (⚙ במטרה), ולגל בודד "נחיתה + שניות" משלו (⚙ בגל).</li>
+      <li>זמן = מרחק ÷ מהירות היחידה האיטית בגל. מרחק = קו ישר על המפה (המפה מתעגלת בקצוות, 401×401).</li>
+      <li>כיכר אימונים: +20% לכל רמה, רק על המרחק אחרי 20 המשבצות הראשונות. מגפי שכיר החרב (+25/50/75%) מתווספים לכיכר, גם הם רק אחרי 20 – ורק כשהגיבור בגל. ארטיפקט מהירות (×1.5 / ×2) על כל הדרך.</li>
       <li>גיבור רגלי 7. על סוס: מהירות הסוס (14/17/20) + דורבנות (+3/4/5) + בונוס שבט (גאלים +5, הונים +3).</li>
-      <li>הזמן מעוגל לשנייה. <b>לפני שליחה חשובה:</b> פתח בנקודת המפגש את "שלח חיילים", בחר את היחידות והמטרה – המשחק מראה את משך הדרך. אם יש הבדל, תכתוב את המשך מהמשחק בשדה "משך במשחק" והחישוב יתיישר אליו.</li>
-      <li>הטיימר לפי השעון של המכשיר. "שעון השרת עכשיו" למעלה צריך להיות זהה לשעון במשחק; אם הוא לא – תתקן את UTC±.</li>
+      <li>הזמן מעוגל לשנייה. <b>לפני שליחה חשובה:</b> פתח בנקודת המפגש "שלח חיילים" ובדוק את משך הדרך. אם יש הבדל – כתוב אותו ב"משך במשחק" (⚙ בגל) והחישוב יתיישר אליו.</li>
+      <li>הטיימר לפי השעון של המכשיר. "שעון השרת" למעלה צריך להיות זהה לשעון במשחק; אם לא – תקן את UTC±.</li>
+      <li>✓ בלוח = "שלחתי". זה רק סימון בשבילך – הוא לא שולח כלום.</li>
     </ul>
   </details>
 </div>
@@ -124,10 +180,10 @@ details > summary { cursor: pointer; }
 <script src="sync.js"></script>
 <script>
 const $ = id => document.getElementById(id);
-const esc = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KEY = 'tt-attack-v1';
 
-// ---------- יחידות: שם ומהירות (Kirilloid base/t4/t4.fs units)
+// ---------- יחידות: שם ומהירות (Kirilloid base/t4/t4.fs units). אינדקס 7 = קטפולטה, 8 = מנהיג
 const UNITS = {
   romans: [['לגיונר', 6], ['פרטוריאני', 5], ['אימפריאן', 7], ['אקוויטס לגאטי', 16], ['אקוויטס אימפרטוריס', 14], ['אקוויטס קיסריס', 10], ['איל', 4], ['קטפולטה', 3], ['סנאטור', 4], ['מתיישב', 5]],
   teutons: [['אלה', 7], ['חנית', 7], ['גרזן', 6], ['סייר', 9], ['פלאדין', 10], ['אביר טבטוני', 9], ['איל', 4], ['קטפולטה', 3], ['ראש שבט', 4], ['מתיישב', 5]],
@@ -137,181 +193,310 @@ const UNITS = {
 };
 const TRIBE_HE = { romans: 'רומאים', teutons: 'טאוטונים', gauls: 'גאלים', egyptians: 'מצרים', huns: 'הונים' };
 const HERO_MOUNT_BONUS = { gauls: 5, huns: 3 };
+const TAGS = [['real', 'אמיתי'], ['fake', 'פייק'], ['clear', 'ניקוי'], ['chief', 'סנטורים'], ['anti', 'אנטי ספליט'], ['cata', 'קטות'], ['scout', 'סיור']];
+const TAG_HE = Object.fromEntries(TAGS);
+const TAG_UNIT = { chief: 8, scout: null, cata: 7 };   // יחידה מוצעת כשמחליפים תגית (סיור: לפי שבט)
+const SCOUT = { romans: 3, teutons: 3, gauls: 2, egyptians: 3, huns: 2 };
 
 // ---------- מצב
-const W0 = () => ({ id: Math.random().toString(36).slice(2, 8), vid: '', mx: null, my: null, tribe: '', units: [], hero: false, horse: 0, spurs: 0, boots: 0, ts: null, art: 1, delay: null, ovr: '' });
-const D0 = () => ({ tx: null, ty: null, tname: '', land: '', gap: 1, utc: null, beep: false, waves: [W0()] });
+const rid = () => Math.random().toString(36).slice(2, 8);
+const W0 = () => ({ id: rid(), vid: '', mx: null, my: null, tribe: '', unit: 7, tag: 'real', hero: false, horse: 0, spurs: 0, boots: 0, ts: null, art: 1, delay: null, ovr: '', sent: false, open: false });
+const T0 = () => ({ id: rid(), tx: null, ty: null, tname: '', tp: '', land: '', open: true, set: false, waves: [W0()] });
+const D0 = () => ({ v: 2, land: '', gap: 1, utc: null, beep: false, hideDone: false, filter: '', targets: [T0()] });
 let P = D0();
-try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o) { P = Object.assign(D0(), o); P.waves = (o.waves && o.waves.length ? o.waves : [W0()]).map(w => Object.assign(W0(), w)); } } catch (e) {}
+function migrate(o) {   // גרסה 1: מטרה אחת, יחידות מרובות → גרסה 2: כמה מטרות, היחידה האיטית
+  if (!o) return D0();
+  if (o.targets) { const p = Object.assign(D0(), o); p.targets = (o.targets.length ? o.targets : [T0()]).map(t => Object.assign(T0(), t, { waves: (t.waves && t.waves.length ? t.waves : [W0()]).map(w => Object.assign(W0(), w)) })); return p; }
+  const p = Object.assign(D0(), { land: o.land || '', gap: o.gap ?? 1, utc: o.utc ?? null, beep: !!o.beep });
+  const waves = (o.waves || []).map(w => { const tribe = w.tribe || 'romans'; const list = UNITS[tribe] || UNITS.romans; let unit = 7; if (w.units && w.units.length) { unit = w.units.slice().sort((a, b) => (list[a] ? list[a][1] : 99) - (list[b] ? list[b][1] : 99))[0]; } return Object.assign(W0(), w, { unit, tag: 'real' }); });
+  p.targets = [Object.assign(T0(), { tx: o.tx ?? null, ty: o.ty ?? null, tname: o.tname || '', waves: waves.length ? waves : [W0()] })];
+  return p;
+}
+try { P = migrate(JSON.parse(localStorage.getItem(KEY) || 'null')); } catch (e) { P = D0(); }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(P)); if (window.TSync) TSync.touch(KEY); } catch (e) {} }
 function cp() { try { return JSON.parse(localStorage.getItem('tt-cp-v2') || 'null') || {}; } catch (e) { return {}; } }
-function myVillages() { const c = cp(); return c.order ? c.order.map(id => c.villages[id]).filter(Boolean) : []; }
+const VS = (() => { const c = cp(); return c.order ? c.order.map(id => c.villages[id]).filter(Boolean) : []; })();
 function inheritedUtc() {   // מהייבוא (זמן שרת בדף המשחק) → תחילת משחק → המכשיר
   const c = cp(); if (c.account && typeof c.account.utcOff === 'number') return { v: c.account.utcOff, src: 'מהייבוא' };
   try { const s = JSON.parse(localStorage.getItem('tt-sim-state-v1') || 'null'); if (s && typeof s.utcOff === 'number') return { v: s.utcOff, src: 'מ"תחילת משחק"' }; } catch (e) {}
   return { v: -new Date().getTimezoneOffset() / 60, src: 'לפי המכשיר' };
 }
 const utc = () => (typeof P.utc === 'number' && isFinite(P.utc)) ? P.utc : inheritedUtc().v;
+let MAPV = [];   // כפרים מהמפה (HAR / תוסף)
+try { const M = JSON.parse(localStorage.getItem('tt-map-v1') || 'null'); if (M && M.tiles) MAPV = Object.values(M.tiles).filter(t => t.k === 'village'); } catch (e) {}
 
 // ---------- זמנים
 const pad = n => String(n).padStart(2, '0');
 function srvParts(epoch) { const d = new Date((epoch + utc() * 3600) * 1000); return { y: d.getUTCFullYear(), mo: d.getUTCMonth() + 1, d: d.getUTCDate(), h: d.getUTCHours(), mi: d.getUTCMinutes(), s: d.getUTCSeconds() }; }
 function srvClock(epoch, withDate) { const p = srvParts(epoch); const today = srvParts(Date.now() / 1000); const t = `${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}`; return withDate || p.d !== today.d ? `${pad(p.d)}.${pad(p.mo)} ${t}` : t; }
 function localClock(epoch) { const d = new Date(epoch * 1000); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`; }
-function landEpoch() { const m = (P.land || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/); if (!m) return null; return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) / 1000 - utc() * 3600; }
+function epochOf(str) { const m = (str || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/); if (!m) return null; return Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0)) / 1000 - utc() * 3600; }
 function toLandInput(epoch) { const p = srvParts(epoch); return `${p.y}-${pad(p.mo)}-${pad(p.d)}T${pad(p.h)}:${pad(p.mi)}:${pad(p.s)}`; }
 function dur(sec) { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return `${h}:${pad(m)}:${pad(s)}`; }
 function parseDur(t) { const m = String(t || '').trim().match(/^(\d+):(\d{1,2}):(\d{1,2})$/); return m ? (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) : null; }
 function cdText(sec) { const neg = sec < 0; sec = Math.abs(Math.floor(sec)); const d = Math.floor(sec / 86400), h = Math.floor(sec % 86400 / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60; return (neg ? '−' : '') + (d ? d + 'י ' : '') + `${h}:${pad(m)}:${pad(s)}`; }
-
-function parseXY(t) {   // "(70|−182)" כמו שהמשחק מציג/מעתיק: מנקים סימני כיוון ומינוס יוניקוד
-  const s = String(t || '').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '').replace(/[\u2212\u2013\u2012]/g, '-');
+function parseXY(t) {   // "(70|−182)" כמו שהמשחק מעתיק: מנקים סימני כיוון ומינוס יוניקוד
+  const s = String(t || '').replace(/[‎‏‪-‮⁦-⁩]/g, '').replace(/[−–‒]/g, '-');
   const m = s.match(/(-?\d{1,3})\s*[|,;\s]\s*(-?\d{1,3})/); if (!m) return null;
   const x = +m[1], y = +m[2]; if (Math.abs(x) > 200 || Math.abs(y) > 200) return null; return { x, y };
 }
+const bd = t => `<bdi>${esc(t)}</bdi>`;
+const xy = (x, y) => `<span class="xy">(${x}|${y})</span>`;
 
 // ---------- חישוב גל
 function dist(x1, y1, x2, y2) { let dx = Math.abs(x1 - x2), dy = Math.abs(y1 - y2); dx = Math.min(dx, 401 - dx); dy = Math.min(dy, 401 - dy); return Math.sqrt(dx * dx + dy * dy); }
-function waveInfo(w, i) {
-  const vs = myVillages(); const v = vs.find(x => x.id === w.vid) || null;
-  const tribe = UNITS[w.tribe] ? w.tribe : (v && UNITS[v.tribe] ? v.tribe : 'romans');
+const tLand = t => epochOf(t.land) ?? epochOf(P.land);
+function tribeOf(w) { const v = VS.find(x => x.id === w.vid); return UNITS[w.tribe] ? w.tribe : (v && UNITS[v.tribe] ? v.tribe : 'romans'); }
+function waveInfo(t, w, i) {
+  const v = VS.find(x => x.id === w.vid) || null; const tribe = tribeOf(w);
   const fx = v && v.x != null ? +v.x : w.mx, fy = v && v.y != null ? +v.y : w.my;
   const tsInh = v && v.L && v.L.tournament_square != null ? +v.L.tournament_square : null;
   const ts = (typeof w.ts === 'number') ? w.ts : (tsInh || 0);
-  const out = { v, tribe, fx, fy, ts, tsInh, ok: false, err: '' };
-  if (fx == null || fy == null || P.tx == null || P.ty == null) { out.err = fx == null ? 'אין קואורדינטות לכפר' : 'אין מטרה'; return out; }
-  const list = UNITS[tribe]; let speed = Infinity, slow = '';
-  for (const k of w.units) { const u = list[k]; if (u && u[1] < speed) { speed = u[1]; slow = u[0]; } }
-  if (w.hero) { const hs = w.horse ? w.horse + (w.spurs || 0) + (HERO_MOUNT_BONUS[tribe] || 0) : 7; if (hs < speed) { speed = hs; slow = 'גיבור'; } }
-  if (!isFinite(speed)) { out.err = 'בחר לפחות סוג יחידה אחד'; return out; }
-  const d = dist(fx, fy, P.tx, P.ty); const art = w.art || 1;
-  const after = 1 + 0.2 * ts + (w.hero ? (w.boots || 0) / 100 : 0);
+  const out = { t, w, i, v, tribe, fx, fy, ts, tsInh, ok: false, err: '', from: v ? v.name : (fx != null ? `(${fx}|${fy})` : '?') };
+  if (fx == null || fy == null) { out.err = 'אין קואורדינטות לכפר (⚙)'; return out; }
+  if (t.tx == null || t.ty == null) { out.err = 'אין מטרה'; return out; }
+  let speed = Infinity, slow = '';
+  const u = w.unit >= 0 ? UNITS[tribe][w.unit] : null; if (u) { speed = u[1]; slow = u[0]; }
+  const hero = w.hero || w.unit < 0;
+  if (hero) { const hs = w.horse ? w.horse + (w.spurs || 0) + (HERO_MOUNT_BONUS[tribe] || 0) : 7; if (hs < speed) { speed = hs; slow = 'גיבור'; } }
+  if (!isFinite(speed)) { out.err = 'בחר יחידה'; return out; }
+  const d = dist(fx, fy, t.tx, t.ty); const art = w.art || 1;
+  const after = 1 + 0.2 * ts + (hero ? (w.boots || 0) / 100 : 0);
   const hrs = Math.min(d, 20) / (speed * art) + Math.max(d - 20, 0) / (speed * art * after);
   const calc = Math.round(hrs * 3600); const ov = parseDur(w.ovr);
-  const L = landEpoch(); const delay = (typeof w.delay === 'number') ? w.delay : i * (P.gap || 0);
-  Object.assign(out, { ok: true, d, speed, slow, calc, secs: ov != null ? ov : calc, ov, delay, land: L == null ? null : L + delay });
+  const L = tLand(t); const delay = (typeof w.delay === 'number') ? w.delay : i * (P.gap || 0);
+  Object.assign(out, { ok: true, d, speed, slow, hero, calc, secs: ov != null ? ov : calc, ov, delay, land: L == null ? null : L + delay });
   if (out.land != null) out.send = out.land - out.secs;
   return out;
 }
+const tLabel = t => t.tname ? t.tname : (t.tx != null ? `(${t.tx}|${t.ty})` : 'מטרה בלי מיקום');
+const unitLabel = x => x.w.unit < 0 ? 'רק הגיבור' : (UNITS[x.tribe][x.w.unit] || ['?'])[0] + (x.w.hero ? ' + גיבור' : '');
+const tagHtml = tag => `<span class="tag tag-${tag}">${TAG_HE[tag] || tag}</span>`;
 
-// ---------- תצוגה: עורך הגלים
-function unitChips(w, tribe) { return UNITS[tribe].map((u, k) => `<button type="button" data-u="${k}" aria-pressed="${w.units.includes(k)}">${u[0]}<span class="v">${u[1]}</span></button>`).join(''); }
-function renderWaves() {
-  const vs = myVillages();
-  $('waves').innerHTML = P.waves.map((w, i) => {
-    const inf = waveInfo(w, i);
-    const vOpts = `<option value="">— כפר אחר (ידני) —</option>` + vs.map(v => `<option value="${esc(v.id)}"${v.id === w.vid ? ' selected' : ''}>${esc(v.name)}${v.x != null ? ` (${v.x}|${v.y})` : ''}</option>`).join('');
-    return `<div class="wave" data-w="${i}">
-      <div class="head"><span class="num">${i + 1}</span>
-        <label class="f">מכפר<select data-k="vid">${vOpts}</select></label>
-        ${!inf.v || inf.v.x == null ? `<label class="f">קואורדינטות (x|y)<input type="text" data-k="mxy" dir="ltr" value="${w.mx != null && w.my != null ? w.mx + '|' + w.my : ''}" placeholder="65|-187" style="width:8em;text-align:left"></label>` : ''}
-        <label class="f">שבט<select data-k="tribe">${Object.keys(UNITS).map(t => `<option value="${t}"${t === inf.tribe ? ' selected' : ''}>${TRIBE_HE[t]}</option>`).join('')}</select></label>
-        <label class="f">כיכר אימונים<input type="number" min="0" max="20" data-k="ts" value="${typeof w.ts === 'number' ? w.ts : ''}" placeholder="${inf.tsInh != null ? inf.tsInh : 0}"></label>
-        <span style="flex:1"></span>
-        ${i > 0 ? `<button type="button" class="small" data-act="up" title="הזז למעלה">↑</button>` : ''}${i < P.waves.length - 1 ? `<button type="button" class="small" data-act="down" title="הזז למטה">↓</button>` : ''}
-        <button type="button" class="small" data-act="dup" title="שכפל">⧉</button>${P.waves.length > 1 ? `<button type="button" class="small" data-act="del" title="מחק">✕</button>` : ''}
+// ---------- עורך
+function villageOpts(sel) { return `<option value="">— ידני —</option>` + VS.map(v => `<option value="${esc(v.id)}"${v.id === sel ? ' selected' : ''}>${esc(v.name)}</option>`).join(''); }
+function unitOpts(tribe, sel) { return UNITS[tribe].map((u, k) => `<option value="${k}"${k === sel ? ' selected' : ''}>${esc(u[0])} · ${u[1]}</option>`).join('') + `<option value="-1"${sel === -1 ? ' selected' : ''}>רק הגיבור</option>`; }
+function tagOpts(sel) { return TAGS.map(([k, n]) => `<option value="${k}"${k === sel ? ' selected' : ''}>${n}</option>`).join(''); }
+function renderTargets() {
+  $('targets').innerHTML = P.targets.map((t, ti) => {
+    const infos = t.waves.map((w, i) => waveInfo(t, w, i));
+    const counts = {}; for (const w of t.waves) counts[w.tag] = (counts[w.tag] || 0) + 1;
+    const own = epochOf(t.land);
+    return `<div class="tgt" data-t="${ti}">
+      <div class="th">
+        <button type="button" class="ico" data-tact="open" title="${t.open ? 'סגור' : 'פתח'}">${t.open ? '▾' : '▸'}</button>
+        <span class="tn">🎯 ${bd(tLabel(t))}</span>${t.tname && t.tx != null ? xy(t.tx, t.ty) : ''}${t.tp ? `<span class="note">${esc(t.tp)}</span>` : ''}
+        <span class="facts">${TAGS.filter(([k]) => counts[k]).map(([k, n]) => `<span class="tag tag-${k}">${counts[k]} ${n}</span>`).join('')}</span>
+        ${own != null ? `<span class="chip c">נחיתה ${srvClock(own, true)}</span>` : ''}
+        <span class="grow"></span>
+        ${ti > 0 ? `<button type="button" class="ico" data-tact="up" title="הזז למעלה">↑</button>` : ''}
+        <button type="button" class="ico" data-tact="set" aria-pressed="${!!t.set}" title="מיקום ושעת נחיתה משלה">⚙</button>
+        <button type="button" class="ico" data-tact="del" title="מחק מטרה">✕</button>
       </div>
-      <div class="chips">${unitChips(w, inf.tribe)}</div>
-      <div class="sub2">
-        <label class="c"><input type="checkbox" data-k="hero"${w.hero ? ' checked' : ''}> 🦸 הגיבור הולך עם הגל</label>
-        <span class="${w.hero ? '' : 'hidden'}" style="display:contents">
-          <label class="f">סוס<select data-k="horse"><option value="0"${!w.horse ? ' selected' : ''}>רגלי (7)</option><option value="14"${w.horse === 14 ? ' selected' : ''}>סוס 14</option><option value="17"${w.horse === 17 ? ' selected' : ''}>סוס 17</option><option value="20"${w.horse === 20 ? ' selected' : ''}>סוס 20</option></select></label>
-          <label class="f">דורבנות<select data-k="spurs"><option value="0">אין</option>${[3, 4, 5].map(n => `<option value="${n}"${w.spurs === n ? ' selected' : ''}>+${n}</option>`).join('')}</select></label>
-          <label class="f">מגפי שכיר חרב<select data-k="boots"><option value="0">אין</option>${[25, 50, 75].map(n => `<option value="${n}"${w.boots === n ? ' selected' : ''}>+${n}%</option>`).join('')}</select></label>
-        </span>
-        <label class="f">ארטיפקט מהירות<select data-k="art"><option value="1">אין</option><option value="1.5"${w.art === 1.5 ? ' selected' : ''}>×1.5</option><option value="2"${w.art === 2 ? ' selected' : ''}>×2</option></select></label>
-        <label class="f">נחיתה + שניות<input type="number" min="0" max="3600" data-k="delay" value="${typeof w.delay === 'number' ? w.delay : ''}" placeholder="${i * (P.gap || 0)}"></label>
-        <label class="f">משך במשחק<input type="text" data-k="ovr" value="${esc(w.ovr || '')}" placeholder="${inf.ok ? dur(inf.calc) : 'h:mm:ss'}" style="width:6.5em" dir="ltr"></label>
-      </div>
-      <p class="note" style="margin:8px 0 0">${inf.ok ? `מרחק ${inf.d.toFixed(2)} · מהירות ${inf.speed} (${esc(inf.slow)})${inf.ts ? ` · כיכר ${inf.ts}` : ''} · משך <b>${dur(inf.secs)}</b>${inf.ov != null && inf.ov !== inf.calc ? ` <span style="color:var(--cp)">(מהמשחק; החישוב: ${dur(inf.calc)})</span>` : ''}` : `<span style="color:var(--warn)">${esc(inf.err)}</span>`}</p>
+      ${t.open ? `<div class="tbody">
+        ${t.set || t.tx == null ? `<div class="tset">
+          <label class="f">קואורדינטות<input type="text" data-tk="txy" dir="ltr" value="${t.tx != null ? t.tx + '|' + t.ty : ''}" placeholder="70|-182" style="width:7em;text-align:left"></label>
+          <label class="f">שם (לא חובה)<input type="text" data-tk="tname" value="${esc(t.tname)}" style="width:10em"></label>
+          <label class="f">נחיתה משלה (ריק = כמו כולם)<input type="datetime-local" step="1" data-tk="land" value="${esc(t.land)}"></label>
+        </div>` : ''}
+        ${t.waves.map((w, i) => {
+          const x = infos[i];
+          return `<div class="wv" data-w="${i}">
+            <span class="i">${i + 1}</span>
+            <span class="tagc"><select class="tagsel tag-${w.tag}" data-k="tag" title="תגית">${tagOpts(w.tag)}</select></span>
+            <span class="vc"><select data-k="vid" title="מכפר">${villageOpts(w.vid)}</select></span>
+            <span class="uc"><select data-k="unit" title="היחידה האיטית בגל">${unitOpts(x.tribe, w.unit)}</select></span>
+            <span class="inf${x.ok ? '' : ' bad'}">${x.ok ? `${x.send != null ? `שלח <b>${srvClock(x.send)}</b> · ` : ''}${dur(x.secs)}${x.ov != null && x.ov !== x.calc ? ' (מהמשחק)' : ''} · ${x.d.toFixed(1)} משב׳${x.delay ? ` · +${x.delay}ש׳` : ''}` : esc(x.err)}</span>
+            <span class="acts">
+              <button type="button" class="ico" data-k="hero" aria-pressed="${!!(w.hero || w.unit < 0)}" title="הגיבור בגל">🦸</button>
+              ${i > 0 ? `<button type="button" class="ico" data-act="up" title="נוחת לפני הקודם">↑</button>` : ''}
+              <button type="button" class="ico" data-act="adv" aria-pressed="${!!w.open}" title="עוד הגדרות">⚙</button>
+              <button type="button" class="ico" data-act="dup" title="שכפל">⧉</button>
+              <button type="button" class="ico" data-act="del" title="מחק">✕</button>
+            </span>
+            ${w.open || (x.fx == null) ? `<div class="adv">
+              ${!x.v || x.v.x == null ? `<label class="f">קואורדינטות הכפר<input type="text" data-k="mxy" dir="ltr" value="${w.mx != null ? w.mx + '|' + w.my : ''}" placeholder="65|-187" style="text-align:left"></label>` : ''}
+              <label class="f">שבט<select data-k="tribe">${Object.keys(UNITS).map(k => `<option value="${k}"${k === x.tribe ? ' selected' : ''}>${TRIBE_HE[k]}</option>`).join('')}</select></label>
+              <label class="f">כיכר אימונים<input type="number" min="0" max="20" data-k="ts" value="${typeof w.ts === 'number' ? w.ts : ''}" placeholder="${x.tsInh != null ? x.tsInh : 0}"></label>
+              ${w.hero || w.unit < 0 ? `<label class="f">סוס<select data-k="horse"><option value="0"${!w.horse ? ' selected' : ''}>רגלי (7)</option>${[14, 17, 20].map(n => `<option value="${n}"${w.horse === n ? ' selected' : ''}>סוס ${n}</option>`).join('')}</select></label>
+              <label class="f">דורבנות<select data-k="spurs"><option value="0">אין</option>${[3, 4, 5].map(n => `<option value="${n}"${w.spurs === n ? ' selected' : ''}>+${n}</option>`).join('')}</select></label>
+              <label class="f">מגפיים<select data-k="boots"><option value="0">אין</option>${[25, 50, 75].map(n => `<option value="${n}"${w.boots === n ? ' selected' : ''}>+${n}%</option>`).join('')}</select></label>` : ''}
+              <label class="f">ארטיפקט<select data-k="art"><option value="1">אין</option><option value="1.5"${w.art === 1.5 ? ' selected' : ''}>×1.5</option><option value="2"${w.art === 2 ? ' selected' : ''}>×2</option></select></label>
+              <label class="f">נחיתה + שניות<input type="number" min="0" max="86400" data-k="delay" value="${typeof w.delay === 'number' ? w.delay : ''}" placeholder="${i * (P.gap || 0)}"></label>
+              <label class="f">משך במשחק<input type="text" data-k="ovr" value="${esc(w.ovr || '')}" placeholder="${x.ok ? dur(x.calc) : 'h:mm:ss'}" dir="ltr"></label>
+            </div>` : ''}
+          </div>`;
+        }).join('')}
+        <div class="addrow">
+          <button type="button" class="small" data-tact="addw">+ גל</button>
+          <button type="button" class="small" data-tact="addfake" title="גל פייק מהכפר הבא שעוד לא שולח למטרה הזו">+ פייק</button>
+        </div>
+      </div>` : ''}
     </div>`;
-  }).join('');
-  document.querySelectorAll('.wave').forEach(el => {
-    const i = +el.dataset.w, w = P.waves[i];
-    el.querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', () => { const k = +b.dataset.u; w.units = w.units.includes(k) ? w.units.filter(x => x !== k) : w.units.concat(k).sort((a, c) => a - c); save(); renderAll(); }));
-    el.querySelectorAll('[data-k]').forEach(inp => inp.addEventListener('change', () => {
-      const k = inp.dataset.k;
-      if (k === 'hero') { w.hero = inp.checked; if (w.hero) P.waves.forEach((o, j) => { if (j !== i) o.hero = false; }); }   // גיבור אחד בלבד
-      else if (k === 'vid') { w.vid = inp.value; w.tribe = ''; w.ts = null; }
-      else if (k === 'tribe') { w.tribe = inp.value; w.units = []; }
-      else if (k === 'ovr') w.ovr = inp.value.trim();
-      else if (k === 'mxy') { const c = parseXY(inp.value); w.mx = c ? c.x : null; w.my = c ? c.y : null; }
-      else if (['ts', 'delay', 'mx', 'my'].includes(k)) w[k] = inp.value === '' ? null : +inp.value;
-      else w[k] = +inp.value;
+  }).join('') || '<p class="note">אין מטרות. הוסף מטרה למעלה.</p>';
+  bindTargets();
+}
+function nextVillage(t) {   // הכפר הבא ברשימה שעוד לא שולח למטרה הזו
+  const used = new Set(t.waves.map(w => w.vid)); return (VS.find(v => !used.has(v.id)) || VS[0] || { id: '' }).id;
+}
+function bindTargets() {
+  document.querySelectorAll('.tgt').forEach(el => {
+    const ti = +el.dataset.t, t = P.targets[ti];
+    el.querySelectorAll('[data-tact]').forEach(b => b.addEventListener('click', () => {
+      const a = b.dataset.tact;
+      if (a === 'open') t.open = !t.open;
+      else if (a === 'set') t.set = !t.set;
+      else if (a === 'up') [P.targets[ti - 1], P.targets[ti]] = [P.targets[ti], P.targets[ti - 1]];
+      else if (a === 'del') { if (!b.classList.contains('armed') && t.waves.some(w => w.vid || w.mx != null)) { b.classList.add('armed', 'danger'); b.textContent = 'למחוק?'; setTimeout(() => { b.classList.remove('armed', 'danger'); b.textContent = '✕'; }, 2500); return; } P.targets.splice(ti, 1); }
+      else if (a === 'addw' || a === 'addfake') { const last = t.waves[t.waves.length - 1]; const w = W0(); w.vid = nextVillage(t); if (a === 'addfake') w.tag = 'fake'; else if (last) { w.tag = last.tag; w.unit = last.unit; } t.waves.push(w); }
       save(); renderAll();
     }));
-    el.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
-      const a = b.dataset.act;
-      if (a === 'del') P.waves.splice(i, 1);
-      else if (a === 'dup') P.waves.splice(i + 1, 0, Object.assign(W0(), JSON.parse(JSON.stringify(w)), { id: W0().id, hero: false }));
-      else if (a === 'up' || a === 'down') { const j = a === 'up' ? i - 1 : i + 1; [P.waves[i], P.waves[j]] = [P.waves[j], P.waves[i]]; }
+    el.querySelectorAll('[data-tk]').forEach(inp => inp.addEventListener('change', () => {
+      const k = inp.dataset.tk;
+      if (k === 'txy') { const c = parseXY(inp.value); if (c) { t.tx = c.x; t.ty = c.y; const m = MAPV.find(v => v.x === c.x && v.y === c.y); if (m && !t.tname) { t.tname = m.n || ''; t.tp = m.p || ''; } } else if (!inp.value.trim()) t.tx = t.ty = null; else { inp.style.borderColor = 'var(--warn)'; return; } }
+      else if (k === 'tname') t.tname = inp.value.trim();
+      else if (k === 'land') t.land = inp.value;
       save(); renderAll();
     }));
+    el.querySelectorAll('.wv').forEach(row => {
+      const i = +row.dataset.w, w = t.waves[i];
+      row.querySelectorAll('[data-k]').forEach(inp => inp.addEventListener(inp.tagName === 'BUTTON' ? 'click' : 'change', () => {
+        const k = inp.dataset.k;
+        if (k === 'hero') { w.hero = !(w.hero || w.unit < 0); if (!w.hero && w.unit < 0) w.unit = 7; }
+        else if (k === 'tag') { w.tag = inp.value; if (w.tag === 'chief') w.unit = 8; else if (w.tag === 'scout') w.unit = SCOUT[tribeOf(w)]; }
+        else if (k === 'unit') { w.unit = +inp.value; if (w.unit < 0) w.hero = true; }
+        else if (k === 'vid') { w.vid = inp.value; w.tribe = ''; w.ts = null; }
+        else if (k === 'tribe') { w.tribe = inp.value; }
+        else if (k === 'ovr') w.ovr = inp.value.trim();
+        else if (k === 'mxy') { const c = parseXY(inp.value); w.mx = c ? c.x : null; w.my = c ? c.y : null; }
+        else if (['ts', 'delay'].includes(k)) w[k] = inp.value === '' ? null : +inp.value;
+        else w[k] = +inp.value;
+        save(); renderAll();
+      }));
+      row.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', () => {
+        const a = b.dataset.act;
+        if (a === 'del') { t.waves.splice(i, 1); if (!t.waves.length) t.waves.push(W0()); }
+        else if (a === 'dup') t.waves.splice(i + 1, 0, Object.assign(W0(), JSON.parse(JSON.stringify(w)), { id: rid(), hero: false, sent: false, delay: null }));
+        else if (a === 'up') [t.waves[i - 1], t.waves[i]] = [t.waves[i], t.waves[i - 1]];
+        else if (a === 'adv') w.open = !w.open;
+        save(); renderAll();
+      }));
+    });
   });
 }
 
-// ---------- תצוגה: לוח השליחה (מתעדכן כל 200ms)
-let INFOS = [];
+// ---------- לוח השליחה (הספירה מתעדכנת כל 200ms)
+let ROWS = [];
 function renderSched() {
-  INFOS = P.waves.map((w, i) => Object.assign(waveInfo(w, i), { i }));
-  const L = landEpoch(); const okI = INFOS.filter(x => x.ok && x.send != null);
-  const facts = [];
-  if (P.tx != null && P.ty != null) facts.push(`<span class="chip">🎯 <span dir="ltr">(${P.tx}|${P.ty})</span>${P.tname ? ' ' + esc(P.tname) : ''}</span>`);
-  if (L != null) facts.push(`<span class="chip">🛬 נחיתה ${srvClock(L, true)} (שרת)</span>`);
-  else facts.push(`<span class="chip w">בחר שעת נחיתה</span>`);
-  if (okI.length) { const earliest = Date.now() / 1000 + Math.max(...okI.map(x => x.secs - x.delay)); facts.push(`<span class="chip c">הכי מוקדם שאפשר לנחות אם שולחים עכשיו: ${srvClock(Math.ceil(earliest), true)}</span>`); }
-  if (P.waves.filter(w => w.hero).length > 1) facts.push(`<span class="chip w">יש רק גיבור אחד</span>`);
+  ROWS = []; const bad = [];
+  P.targets.forEach((t, ti) => t.waves.forEach((w, i) => { const x = waveInfo(t, w, i); x.ti = ti; if (x.ok && x.send != null) ROWS.push(x); else if (w.vid || w.mx != null || t.tx != null) bad.push(x); }));
+  ROWS.sort((a, b) => a.send - b.send || a.land - b.land);
+  const L = epochOf(P.land); const facts = [];
+  if (L != null) facts.push(`<span class="chip">🛬 נחיתה ${srvClock(L, true)}</span>`); else facts.push(`<span class="chip w">בחר שעת נחיתה</span>`);
+  const nT = P.targets.filter(t => t.tx != null).length; if (nT) facts.push(`<span class="chip">${nT} מטרות · ${ROWS.length} גלים</span>`);
+  const sent = ROWS.filter(x => x.w.sent).length; if (sent) facts.push(`<span class="chip">✓ ${sent} נשלחו</span>`);
+  const late = ROWS.filter(x => !x.w.sent && x.send < Date.now() / 1000 - 1);
+  if (late.length) facts.push(`<span class="chip w">${late.length} כבר מאוחר מדי לשלוח</span>`);
+  if (ROWS.length && L != null) { const now = Date.now() / 1000; const need = Math.max(...ROWS.map(x => x.secs - x.delay - (tLand(x.t) - L || 0))); facts.push(`<span class="chip c">הכי מוקדם לנחות אם שולחים עכשיו: ${srvClock(Math.ceil(now + need), true)}</span>`); }
+  const heroes = ROWS.filter(x => x.hero); if (heroes.length > 1) facts.push(`<span class="chip w">🦸 בכמה גלים – יש רק גיבור אחד</span>`);
   $('sumFacts').innerHTML = facts.join('');
-  const order = okI.slice().sort((a, b) => a.send - b.send);
-  const bad = INFOS.filter(x => !x.ok || x.send == null);
-  $('sched').innerHTML = order.map(x => `<div class="srow" data-i="${x.i}"><div class="n">${x.i + 1}</div><div class="what"><b>${esc(x.v ? x.v.name : `(${x.fx}|${x.fy})`)}</b> <span class="note">· ${esc(UNITS[x.tribe].filter((u, k) => P.waves[x.i].units.includes(k)).map(u => u[0]).join(', ') || '')}${P.waves[x.i].hero ? ' + גיבור' : ''}</span><div>שלח: <span class="send">${srvClock(x.send)}</span> <span class="note">שרת · אצלך ${localClock(x.send)} · משך ${dur(x.secs)} · נוחת ${srvClock(x.land)}</span></div></div><div class="cd" data-cd="${x.i}"></div></div>`).join('')
-    + bad.map(x => `<div class="srow late"><div class="n">${x.i + 1}</div><div class="what note">${esc(x.err || 'חסרה שעת נחיתה')}</div><div></div></div>`).join('');
+  // סינון לפי מטרה
+  const tg = P.targets.map((t, ti) => ({ t, ti })).filter(o => o.t.tx != null);
+  if (P.filter && !P.targets.some(t => t.id === P.filter)) P.filter = '';
+  $('filters').innerHTML = tg.length > 1 ? `<button type="button" data-f="" aria-pressed="${!P.filter}">הכל</button>` + tg.map(o => `<button type="button" data-f="${o.t.id}" aria-pressed="${P.filter === o.t.id}">🎯 ${bd(tLabel(o.t))}</button>`).join('') : '';
+  $('filters').querySelectorAll('[data-f]').forEach(b => b.addEventListener('click', () => { P.filter = b.dataset.f; save(); renderSched(); }));
+  const shown = ROWS.filter(x => (!P.filter || x.t.id === P.filter) && !(P.hideDone && x.w.sent));
+  $('sched').innerHTML = shown.map(x => `<div class="srow${x.w.sent ? ' done' : ''}" data-id="${x.w.id}">
+      <span class="tg">${tagHtml(x.w.tag)}</span>
+      <span class="what"><b>${bd(x.from)}</b> ← ${bd(tLabel(x.t))}<span class="note">${esc(unitLabel(x))} · ${dur(x.secs)} · נוחת ${srvClock(x.land)}</span></span>
+      <span class="snd">${srvClock(x.send)}</span>
+      <span class="cd" data-cd="${x.w.id}"></span>
+      <span class="ok"><button type="button" class="okbtn" data-sent="${x.w.id}" aria-pressed="${!!x.w.sent}" title="סמן כנשלח">✓</button></span>
+    </div>`).join('')
+    + bad.filter(x => !P.filter || x.t.id === P.filter).map(x => `<div class="sbad">${esc(tLabel(x.t))} · גל ${x.i + 1}: ${esc(x.err || 'חסרה שעת נחיתה')}</div>`).join('');
+  if (!shown.length && !bad.length) $('sched').innerHTML = `<div class="sbad" style="color:var(--muted);border:0">${ROWS.length ? 'הכל מוסתר (נשלח).' : 'הוסף מטרה וגלים בתוכנית למטה.'}</div>`;
+  $('sched').querySelectorAll('[data-sent]').forEach(b => b.addEventListener('click', () => { const x = ROWS.find(r => r.w.id === b.dataset.sent); if (x) { x.w.sent = !x.w.sent; save(); renderSched(); } }));
   tick();
 }
 let lastBeep = -1, audio = null;
 function beep(hi) { try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = hi ? 1320 : 880; g.gain.value = 0.15; o.connect(g); g.connect(audio.destination); o.start(); o.stop(audio.currentTime + (hi ? 0.35 : 0.12)); } catch (e) {} }
 function tick() {
   const now = Date.now() / 1000; $('srvNow').textContent = srvClock(Math.floor(now));
-  let nextI = null, nextT = Infinity;
-  for (const x of INFOS) if (x.ok && x.send != null && x.send > now - 1 && x.send < nextT) { nextT = x.send; nextI = x.i; }
+  const pending = ROWS.filter(x => !x.w.sent && x.send > now - 1);
+  const nx = pending[0] || null;
+  if (nx) {
+    const left = nx.send - now; const also = pending.slice(1).filter(x => x.send - nx.send <= 120);
+    $('nextBox').innerHTML = `<div class="next${left <= 60 ? ' now' : left <= 300 ? ' soon' : ''}"><div><div class="lbl">השליחה הבאה · ${srvClock(nx.send)} (אצלך ${localClock(nx.send)})</div><div class="who">${tagHtml(nx.w.tag)} ${bd(nx.from)} ← ${bd(tLabel(nx.t))}</div><div class="note">${esc(unitLabel(nx))} · ${dur(nx.secs)}</div></div><div class="cd">${cdText(left)}</div>${also.length ? `<div class="more">אחריו: ${also.map(x => `${bd(x.from)} ← ${bd(tLabel(x.t))} (+${Math.round(x.send - nx.send)}ש׳)`).join(' · ')}</div>` : ''}</div>`;
+  } else $('nextBox').innerHTML = '';
   document.querySelectorAll('[data-cd]').forEach(el => {
-    const x = INFOS.find(y => y.i === +el.dataset.cd); if (!x) return; const left = x.send - now; const row = el.closest('.srow');
-    row.classList.toggle('next', x.i === nextI); row.classList.toggle('soon', left > 0 && left <= 300); row.classList.toggle('now', left > -1 && left <= 60); row.classList.toggle('past', left <= -1);
-    el.innerHTML = left > -1 ? `${cdText(left)}<small>עד השליחה</small>` : `<span style="font-size:1rem">${x.land > now ? 'נשלח? נוחת בעוד ' + cdText(x.land - now) : 'נחת'}</span><small>לפני ${cdText(-left)}</small>`;
+    const x = ROWS.find(y => y.w.id === el.dataset.cd); if (!x) return; const left = x.send - now; const row = el.closest('.srow');
+    row.classList.toggle('isnext', !!nx && x === nx); row.classList.toggle('soon', left > 0 && left <= 300); row.classList.toggle('now', left > -1 && left <= 60); row.classList.toggle('late', !x.w.sent && left <= -1);
+    el.textContent = x.w.sent ? (x.land > now ? 'נוחת ' + cdText(x.land - now) : 'נחת') : left > -1 ? cdText(left) : (x.land > now ? 'מאוחר ' + cdText(-left) : 'עבר');
   });
-  if (P.beep && nextI != null) { const left = Math.ceil(nextT - now); if (left <= 10 && left >= 0 && left !== lastBeep) { lastBeep = left; beep(left === 0); } }
+  if (P.beep && nx) { const left = Math.ceil(nx.send - now); if (left <= 10 && left >= 0 && left !== lastBeep) { lastBeep = left; beep(left === 0); } }
 }
 
-// ---------- המטרה
-function renderTarget() {
-  if (document.activeElement !== $('txy')) $('txy').value = P.tx != null && P.ty != null ? `${P.tx}|${P.ty}` : ''; $('tName').textContent = P.tname || '';
+// ---------- הגדרות כלליות + הוספת מטרות
+function renderTop() {
   $('gap').value = P.gap; const inh = inheritedUtc(); $('utc').value = typeof P.utc === 'number' ? P.utc : ''; $('utc').placeholder = inh.v; $('utcNote').textContent = typeof P.utc === 'number' ? 'ידני' : inh.src;
   if (!P.land) { const t = Math.ceil(Date.now() / 1000 / 3600) * 3600 + 6 * 3600; P.land = toLandInput(t); }
-  $('land').value = P.land; $('beep').checked = !!P.beep;
+  $('land').value = P.land; $('beep').checked = !!P.beep; $('hideDone').checked = !!P.hideDone;
 }
-function fillTargets() {   // כפרים מהמפה (קובץ HAR / תוסף) לחיפוש
-  let M = null; try { M = JSON.parse(localStorage.getItem('tt-map-v1') || 'null'); } catch (e) {}
-  if (!M || !M.tiles) return;
-  const opts = []; for (const t of Object.values(M.tiles)) if (t.k === 'village' && t.n) opts.push(`<option value="${esc(t.n)}${t.p ? ' · ' + esc(t.p) : ''} (${t.x}|${t.y})"></option>`);
-  $('tList').innerHTML = opts.slice(0, 3000).join('');
+function fillLists() {
+  $('tList').innerHTML = MAPV.filter(t => t.n).slice(0, 3000).map(t => `<option value="${esc(t.n)}${t.p ? ' · ' + esc(t.p) : ''} (${t.x}|${t.y})"></option>`).join('');
+  const players = [...new Set(MAPV.map(t => t.p).filter(Boolean))].sort();
+  $('pList').innerHTML = players.map(p => `<option value="${esc(p)}"></option>`).join('');
 }
-function renderAll() { renderTarget(); renderWaves(); renderSched(); }
+function addTarget(x, y, name, player) {
+  if (P.targets.some(t => t.tx === x && t.ty === y)) return false;
+  const empty = P.targets.find(t => t.tx == null && !t.waves.some(w => w.vid || w.mx != null));
+  const t = empty || T0(); Object.assign(t, { tx: x, ty: y, tname: name || '', tp: player || '', open: true, set: false });
+  if (!empty) { t.waves[0].vid = VS[0] ? VS[0].id : ''; P.targets.push(t); } else if (!t.waves[0].vid && VS[0]) t.waves[0].vid = VS[0].id;
+  return true;
+}
+const nearest = t => VS.filter(v => v.x != null).reduce((m, v) => Math.min(m, dist(+v.x, +v.y, t.x, t.y)), Infinity);
+function renderPlayer() {
+  const p = $('pSearch').value.trim(); const box = $('pVillages');
+  if (!p) { box.innerHTML = ''; return; }
+  const list = MAPV.filter(t => t.p === p).sort((a, b) => nearest(a) - nearest(b));
+  if (!list.length) { box.innerHTML = `<span class="note">לא מצאתי במפה כפרים של "${esc(p)}". המפה מגיעה מהייבוא (📂) – רק מה שנסרק.</span>`; return; }
+  box.innerHTML = `<span class="note" style="align-self:center">${esc(p)}${list[0].al ? ' · ' + esc(list[0].al) : ''} – לחץ להוספה:</span>` + list.map(t => { const have = P.targets.some(o => o.tx === t.x && o.ty === t.y); return `<button type="button" class="${have ? 'have' : ''}" data-px="${t.x}" data-py="${t.y}">${have ? '✓ ' : '+ '}${bd(t.n || '')} ${xy(t.x, t.y)}${t.pop != null ? ` <span class="note">${t.pop}</span>` : ''}${isFinite(nearest(t)) ? ` <span class="note">· ${nearest(t).toFixed(0)}</span>` : ''}</button>`; }).join('');
+  box.querySelectorAll('[data-px]').forEach(b => b.addEventListener('click', () => { const x = +b.dataset.px, y = +b.dataset.py; const t = MAPV.find(v => v.x === x && v.y === y) || {}; if (addTarget(x, y, t.n, t.p)) { save(); renderAll(); } }));
+}
+function addFromInput() {
+  const s = $('tAdd').value.trim(); if (!s) return;
+  const m = s.match(/\((-?\d+)\|(-?\d+)\)\s*$/); const c = m ? { x: +m[1], y: +m[2] } : parseXY(s);
+  if (!c) { $('tAdd').style.borderColor = 'var(--warn)'; return; }
+  const t = MAPV.find(v => v.x === c.x && v.y === c.y) || {};
+  addTarget(c.x, c.y, t.n || (m ? s.replace(/\s*·.*$|\s*\(.*$/, '') : ''), t.p || ''); $('tAdd').value = ''; $('tAdd').style.borderColor = ''; save(); renderAll();
+}
+function renderAll() { renderTop(); renderTargets(); renderSched(); renderPlayer(); }
 
-$('tSearch').addEventListener('change', () => { const m = $('tSearch').value.match(/\((-?\d+)\|(-?\d+)\)\s*$/); if (!m) return; P.tx = +m[1]; P.ty = +m[2]; P.tname = $('tSearch').value.replace(/\s*\((-?\d+)\|(-?\d+)\)\s*$/, ''); $('tSearch').value = ''; save(); renderAll(); });
-$('txy').addEventListener('change', () => { const c = parseXY($('txy').value); if (c) { P.tx = c.x; P.ty = c.y; } else if ($('txy').value.trim() === '') { P.tx = P.ty = null; } else { $('tName').textContent = 'לא הבנתי – כתוב כמו 70|-182'; return; } P.tname = ''; save(); renderAll(); });
 $('land').addEventListener('change', () => { P.land = $('land').value; save(); renderAll(); });
 $('gap').addEventListener('change', () => { P.gap = Math.max(0, Math.round(+$('gap').value || 0)); save(); renderAll(); });
 $('utc').addEventListener('change', () => { P.utc = $('utc').value === '' ? null : +$('utc').value; save(); renderAll(); });
 $('beep').addEventListener('change', () => { P.beep = $('beep').checked; if (P.beep) beep(false); save(); });
-$('addWave').addEventListener('click', () => { const last = P.waves[P.waves.length - 1]; const w = W0(); if (last) { w.vid = ''; w.tribe = last.tribe; } P.waves.push(w); save(); renderAll(); });
+$('hideDone').addEventListener('change', () => { P.hideDone = $('hideDone').checked; save(); renderSched(); });
+$('pSearch').addEventListener('input', renderPlayer);
+$('tAdd').addEventListener('change', () => { if (/\(-?\d+\|-?\d+\)\s*$/.test($('tAdd').value)) addFromInput(); });
+$('tAdd').addEventListener('keydown', e => { if (e.key === 'Enter') addFromInput(); });
+$('tAddBtn').addEventListener('click', () => { if ($('tAdd').value.trim()) addFromInput(); else { P.targets.push(Object.assign(T0(), { set: true })); save(); renderAll(); } });
+let clearTimer = null;
+$('clearAll').addEventListener('click', () => {   // שתי לחיצות: הראשונה מזיינת, השנייה מוחקת
+  const b = $('clearAll');
+  if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'בטוח? לחץ שוב למחיקת הכל'; clearTimer = setTimeout(() => { b.classList.remove('armed'); b.textContent = '🗑 תוכנית חדשה'; }, 3000); return; }
+  clearTimeout(clearTimer); b.classList.remove('armed'); b.textContent = '🗑 תוכנית חדשה';
+  P.targets = [T0()]; P.filter = ''; P.land = ''; save(); $('pSearch').value = ''; renderAll();
+});
 $('copyPlan').addEventListener('click', async () => {
-  const lines = [`🎯 (${P.tx}|${P.ty})${P.tname ? ' ' + P.tname : ''} · נחיתה ${landEpoch() != null ? srvClock(landEpoch(), true) : '—'} (שעון שרת)`];
-  INFOS.filter(x => x.ok && x.send != null).sort((a, b) => a.send - b.send).forEach(x => lines.push(`${x.i + 1}. ${x.v ? x.v.name : `(${x.fx}|${x.fy})`}: שלח ${srvClock(x.send, true)} · ${UNITS[x.tribe].filter((u, k) => P.waves[x.i].units.includes(k)).map(u => u[0]).join(', ')}${P.waves[x.i].hero ? ' + גיבור' : ''} · משך ${dur(x.secs)} · נוחת ${srvClock(x.land)}`));
+  const L = epochOf(P.land);
+  const lines = [`נחיתה ${L != null ? srvClock(L, true) : '—'} (שעון שרת)`];
+  ROWS.filter(x => !P.filter || x.t.id === P.filter).forEach(x => lines.push(`${srvClock(x.send, true)} · ${TAG_HE[x.w.tag]} · ${x.from} → ${tLabel(x.t)}${x.t.tx != null ? ` (${x.t.tx}|${x.t.ty})` : ''} · ${unitLabel(x)} · משך ${dur(x.secs)} · נוחת ${srvClock(x.land)}`));
   const text = lines.join('\n');
-  try { await navigator.clipboard.writeText(text); $('copyMsg').textContent = 'הועתק ✓'; } catch (e) { prompt('העתק:', text); }
+  try { await navigator.clipboard.writeText(text); $('copyMsg').textContent = 'הועתק ✓'; } catch (e) { $('copyMsg').textContent = 'לא הצלחתי להעתיק'; }
   setTimeout(() => { $('copyMsg').textContent = ''; }, 2500);
 });
-fillTargets(); renderAll(); setInterval(tick, 200);
+fillLists(); renderAll(); setInterval(tick, 200);
 </script>
 </body>
 </html>

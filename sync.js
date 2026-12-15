@@ -84,13 +84,17 @@
       if (!M || !M.tiles) M = JSON.parse(localStorage.getItem(MAPKEY) || 'null'); if (!M || !M.tiles) return;
       const vs = myVillages(); const near = t => !vs.length || vs.some(v => { let dx = Math.abs(t.x - v.x), dy = Math.abs(t.y - v.y); dx = Math.min(dx, 401 - dx); dy = Math.min(dy, 401 - dy); return dx <= MAP_RADIUS && dy <= MAP_RADIUS; });
       const tiles = {}; for (const k in M.tiles) { const t = M.tiles[k]; if (t && t.k && (t.k.startsWith('oasis') || t.k === 'village') && near(t)) tiles[k] = t; }
-      localStorage.setItem(MAPSYNC, JSON.stringify({ tiles, at: M.at || Date.now() })); touch(MAPSYNC);
+      localStorage.setItem(MAPSYNC, JSON.stringify({ tiles, at: M.at || Date.now(), rep: M.rep || 0 })); touch(MAPSYNC);
     } catch (e) {}
   }
   function mergeMapIn(data) {
     try {
       const sub = JSON.parse(data); if (!sub || !sub.tiles) return;
       let M = { tiles: {}, adventures: [], at: 0 }; try { M = Object.assign(M, JSON.parse(localStorage.getItem(MAPKEY) || 'null') || {}); } catch (e) {}
+      if ((sub.rep || 0) > (M.rep || 0)) {   // במכשיר השני יובא קובץ חדש: נאות שלא בו (ולא נסרקו כאן אחריו) נמחקות גם כאן
+        for (const k in M.tiles) { const t = M.tiles[k]; if (t && t.k && t.k.startsWith('oasis') && !sub.tiles[k] && !(t.s > sub.rep)) delete M.tiles[k]; }
+        M.rep = sub.rep;
+      }
       for (const k in sub.tiles) { const t = sub.tiles[k], old = M.tiles[k]; if (!old || !(old.s > t.s)) M.tiles[k] = t; }
       M.at = Math.max(M.at || 0, sub.at || 0); localStorage.setItem(MAPKEY, JSON.stringify(M));
     } catch (e) {}

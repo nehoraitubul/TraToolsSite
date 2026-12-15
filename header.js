@@ -373,10 +373,16 @@ const extFmt = t => t ? new Date(t).toLocaleString('he-IL', { hour: '2-digit', m
 const TTData = (function () {
   const CPKEY = 'tt-cp-v2', MAPKEY = 'tt-map-v1', LASTKEY = 'tt-pages-last';
   const touch = k => { try { if (window.TSync) TSync.touch(k); } catch (e) {} };
-  function mergeTiles(tiles, symbols) {
+  function mergeTiles(tiles, symbols, replace) {   // replace (ייבוא קובץ): נאות שלא בקובץ נמחקות – רק מה שנסרק עכשיו נשאר
     if (!tiles || !tiles.length) return { n: 0 };
     let M = { tiles: {}, adventures: [], at: 0 }; try { M = Object.assign(M, JSON.parse(localStorage.getItem(MAPKEY) || 'null') || {}); } catch (e) {}
-    let n = 0;
+    let n = 0, del = 0;
+    const isOasis = k => !!(k && String(k).startsWith('oasis'));
+    if (replace && tiles.some(t => isOasis(t.kind))) {
+      const keep = new Set(tiles.map(t => t.x + '|' + t.y));
+      for (const k in M.tiles) if (isOasis(M.tiles[k].k) && !keep.has(k)) { delete M.tiles[k]; del++; }
+      M.rep = Date.now();   // הסנכרון מוחק את אותן נאות גם בטלפון
+    }
     for (const t of tiles) {
       const k = t.x + '|' + t.y; const old = M.tiles[k];
       const c = { x: t.x, y: t.y, k: t.kind, s: t.seen || Date.now() };
@@ -390,7 +396,7 @@ const TTData = (function () {
     M.at = Date.now();
     try { localStorage.setItem(MAPKEY, JSON.stringify(M)); } catch (e) { return { n: 0, err: 'המפה גדולה מדי לאחסון המקומי' }; }
     try { if (window.TSync) TSync.mapChanged(M); } catch (e) {}
-    return { n, oases: tiles.filter(t => t.kind && t.kind.startsWith('oasis')).length, el: tiles.filter(t => t.animals && t.animals.elephant).length };
+    return { n, del, oases: tiles.filter(t => isOasis(t.kind)).length, el: tiles.filter(t => t.animals && t.animals.elephant).length };
   }
   function applyPages(pages) {   // כמו "ייבוא" בדף הכפרים: שדות, מבנים, מלאי, ייצור, כוחות (כולל חיות), תרבות, גיבור
     pages = (pages || []).filter(p => p && p.type).slice().sort((a, b) => (a.seen || 0) - (b.seen || 0));
@@ -435,10 +441,10 @@ const TTData = (function () {
     try { localStorage.setItem(LASTKEY, JSON.stringify({ at: Date.now(), pages })); } catch (e) {}   // לדפים עם מצב משלהם (תחילת משחק)
     return msg;
   }
-  function apply(b) {   // מחזיר הודעה אחת לכל מה שנכנס
+  function apply(b, replace) {   // מחזיר הודעה אחת לכל מה שנכנס
     const parts = [];
     const pm = applyPages(b.pages); if (pm.length) parts.push(pm.join(' · '));
-    const mt = mergeTiles(b.tiles, b.symbols); if (mt.err) parts.push(mt.err); else if (mt.n) parts.push(`מפה: ${mt.n} משבצות חדשות, ${mt.oases} נאות, ${mt.el} עם פילים`);
+    const mt = mergeTiles(b.tiles, b.symbols, replace); if (mt.err) parts.push(mt.err); else if (mt.n || mt.del) parts.push(`מפה: ${mt.n} משבצות חדשות, ${mt.oases} נאות, ${mt.el} עם פילים${mt.del ? ` · נמחקו ${mt.del} נאות ישנות שלא היו בסריקה` : ''}`);
     const no = mergeObs(b.obs); if (no) parts.push(`${no} תצפיות חיות`);
     return parts.join(' · ');
   }
@@ -494,7 +500,7 @@ section[data-sub][hidden]{display:none}
       const b = isExtExport(j) ? j : TImport.parseHar(j);
       if (!b || (!(b.pages && b.pages.length) && !(b.tiles && b.tiles.length))) { msg('לא מצאתי בקובץ דפי כפר או מפה (ב-HAR: סינון All + Preserve log).'); ev.target.value = ''; return; }
       const src = isExtExport(j) ? `קובץ תוסף מ-${extFmt(j.exportedAt)}` : 'HAR';
-      const m = TTData.apply(b);
+      const m = TTData.apply(b, true);   // קובץ = תמונת מצב: נאות ישנות שלא בקובץ נמחקות (התוסף רק מוסיף)
       done(`${m || 'אין בקובץ שום דבר חדש יותר ממה שכבר יש'} (${src})${cut}`);
     } catch (e) { msg('הקובץ לא נקרא: ' + (e.message || e)); }
     ev.target.value = '';
