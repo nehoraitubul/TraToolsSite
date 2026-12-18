@@ -79,9 +79,10 @@
 
   function parseDorf1(html) {
     const out = { type: 'dorf1', fields: [], stock: null, cap: null, queue: [] };
-    const re = /<a[^>]*href="\/?build\.php\?id=(\d+)"[^>]*data-aid="(\d+)"[^>]*data-gid="(\d)"[^>]*>\s*<div class="labelLayer">\s*(\d+)\s*<\/div>/g;
-    let m;
-    while ((m = re.exec(html))) out.fields.push({ slot: +m[2], gid: +m[3], t: +m[3] - 1, l: +m[4] });
+    // הקישור השתנה במשחק (build.php?id=N → /building?id=GID&inslot=N) – לא תלויים בו, רק ב-data-aid / data-gid / labelLayer
+    const re = /<a\b[^>]*\bdata-aid="(\d+)"[^>]*\bdata-gid="([1-4])"[^>]*>\s*<div class="labelLayer">\s*(\d+)\s*<\/div>/g;
+    let m; const seenSlot = new Set();
+    while ((m = re.exec(html))) { if (seenSlot.has(+m[1])) continue; seenSlot.add(+m[1]); out.fields.push({ slot: +m[1], gid: +m[2], t: +m[2] - 1, l: +m[3] }); }
     out.fields.sort((a, b) => a.slot - b.slot);
     const tr = html.match(/resourceFieldContainer"[^>]*class="[^"]*tribe(\d)/); if (tr) out.tribe = TRIBE[+tr[1]] || null;
     Object.assign(out, parseResourcesBlock(html));   // raw page: var resources = {production, storage, maxStorage}

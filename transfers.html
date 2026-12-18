@@ -105,7 +105,7 @@ tr.best td { background: var(--ok-soft); font-weight: 700; }
     <ul class="note" style="margin:8px 0 0;padding-inline-start:1.2em">
       <li>זמן החגיגה: קטנה 24 שעות, גדולה 60 שעות, ×0.964 לכל רמה של בניין העירייה מעל 1 (רמה 10: 17:15:17 / 43:08:11 – כמו במשחק). חגיגה גדולה רק מבניין עירייה 10.</li>
       <li>להשאיר לשעה = עלות המשאב בחגיגה ÷ (זמן החגיגה − "להתחיל לפני הסוף"), מעוגל למעלה, + התוספת. לשלוח = ייצור − להשאיר.</li>
-      <li>יבול: לפי היבול הנקי (אחרי צריכת הכפר), כי את הצריכה הכפר כבר אוכל לבד.</li>
+      <li>יבול: לפי "מאזן יבול" של המשחק – ייצור + בונוסים − אוכלוסייה − חיילים בכפר. זה מה שבאמת מצטבר באסם. ("יבול פנוי" שבסרגל העליון הוא בלי בונוס ובלי חיילים – לא מתאים לחישוב.)</li>
       <li>סוחרים: נתיב מסחר שולח כל שעה. כל משלוח תופס סוחרים לכל הלוך-חזור, אז בנסיעה ארוכה משעה יש כמה משלוחים בדרך בו-זמנית.</li>
     </ul>
   </details>
@@ -140,8 +140,8 @@ if (!V() && VS.length) T.vid = VS[0].id;
 function thInfo() { const v = V(); const imp = v && v.L && v.L.town_hall != null ? +v.L.town_hall : null; return { lvl: T.th != null ? T.th : imp, imp, man: T.th != null }; }
 function prodInfo() {   // ייצור מהייבוא; יבול = נקי (אחרי צריכה)
   const v = V(); const imp = [null, null, null, null];
-  if (v && v.prod) { for (let i = 0; i < 3; i++) imp[i] = v.prod[i]; imp[3] = v.freeCrop != null ? v.freeCrop : v.prod[3]; }
-  return { val: T.prod.map((p, i) => p != null ? p : imp[i]), imp, cropGross: !!(v && v.prod && v.freeCrop == null) };
+  if (v && v.prod) { for (let i = 0; i < 3; i++) imp[i] = v.prod[i]; imp[3] = v.prod[3]; }   // production.l4 = "מאזן יבול" במשחק (אחרי בונוס, אוכלוסייה וחיילים). l5 = "יבול פנוי" – בלי בונוס ובלי חיילים, לא מתאים
+  return { val: T.prod.map((p, i) => p != null ? p : imp[i]), imp };
 }
 function dist(a, b) { let dx = Math.abs(a.x - b.x), dy = Math.abs(a.y - b.y); dx = Math.min(dx, 401 - dx); dy = Math.min(dy, 401 - dy); return Math.sqrt(dx * dx + dy * dy); }
 
@@ -153,9 +153,9 @@ function renderInputs() {
   $('thSrc').textContent = th.man ? `ידני${th.imp != null ? ` (בייבוא: ${th.imp}) – לחזור: בחר ${th.imp}` : ''}` : th.imp != null ? 'מהייבוא' : 'לא בייבוא – בחר ידנית';
   $('thSrc').className = 'src' + (th.man ? ' man' : '');
   const p = prodInfo();
-  $('prod').innerHTML = RES.map((r, i) => `<label class="f">${RIC[i]} ${r}${i === 3 ? ' (נקי)' : ''}<input type="number" data-i="${i}" value="${T.prod[i] != null ? T.prod[i] : ''}" placeholder="${p.imp[i] != null ? p.imp[i] : '?'}"><span class="src${T.prod[i] != null ? ' man' : ''}">${T.prod[i] != null ? 'ידני' + (p.imp[i] != null ? ` (בייבוא ${nf(p.imp[i])})` : '') : p.imp[i] != null ? 'מהייבוא' : 'חסר'}</span></label>`).join('');
+  $('prod').innerHTML = RES.map((r, i) => `<label class="f">${RIC[i]} ${r}${i === 3 ? ' (מאזן)' : ''}<input type="number" data-i="${i}" value="${T.prod[i] != null ? T.prod[i] : ''}" placeholder="${p.imp[i] != null ? p.imp[i] : '?'}"><span class="src${T.prod[i] != null ? ' man' : ''}">${T.prod[i] != null ? 'ידני' + (p.imp[i] != null ? ` (בייבוא ${nf(p.imp[i])})` : '') : p.imp[i] != null ? 'מהייבוא' : 'חסר'}</span></label>`).join('');
   const v = V(); const when = v && v.seen && v.seen.d1 ? new Date(v.seen.d1).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
-  $('prodSrc').innerHTML = (when ? `הייצור מהייבוא של ${when}. ` : 'אין ייצור מהייבוא לכפר הזה – צריך את המסך הראשי (שדות) של הכפר בקובץ, או להקליד. ') + (p.cropGross ? '<span style="color:var(--warn)">ביבול אין בייבוא נתון נקי – זה הייצור לפני צריכה, תקן ידנית.</span> ' : '') + 'שדה ריק = מהייבוא.';
+  $('prodSrc').innerHTML = (when ? `הייצור מהייבוא של ${when}. ` : 'אין ייצור מהייבוא לכפר הזה – צריך את המסך הראשי (שדות) של הכפר בקובץ, או להקליד. ') + 'שדה ריק = מהייבוא.' + (v && v.prod ? `<br><span class="src">יבול = "מאזן יבול" בסקירת הייצור במשחק (לשונית מאזן)${v.freeCrop != null ? ` · "יבול פנוי" (בלי בונוס וחיילים) ${nf(v.freeCrop)} – לא בשימוש` : ''}</span>` : '');
   $('early').value = T.early; $('extra').value = T.extra;
   // סוחרים
   $('dest').innerHTML = '<option value="">— לא נבחר —</option>' + VS.filter(x => x.id !== T.vid).map(x => `<option value="${esc(x.id)}"${x.id === T.dest ? ' selected' : ''}>${esc(x.name)}</option>`).join('');
