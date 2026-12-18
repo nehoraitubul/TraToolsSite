@@ -128,7 +128,7 @@ const MERCH = { romans: [500, 16], teutons: [1000, 12], gauls: [750, 24], egypti
 const celSec = (k, th) => Math.round(CEL[k].base * Math.pow(0.964, Math.max(1, th) - 1));
 const hms = s => { s = Math.round(s); return `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
 
-const D0 = () => ({ v: 2, vid: '', kind: 'great', th: null, prod: [null, null, null, null], early: 0, extra: 5, dest: '', capM: null, nM: null });
+const D0 = () => ({ v: 2, vid: '', kind: 'great', th: null, prod: [null, null, null, null], early: 0, extra: 5, dest: '', capM: null, nM: null, npc: {}, npcPart: {} });
 let T = D0();
 try { const o = JSON.parse(localStorage.getItem(KEY) || 'null'); if (o && o.v === 2) T = Object.assign(D0(), o); } catch (e) {}
 function save() { try { localStorage.setItem(KEY, JSON.stringify(T)); if (window.TSync) TSync.touch(KEY); } catch (e) {} }
@@ -174,6 +174,19 @@ function compute() {
   if (out.cycleH <= 0.5) { out.errs.push('"להתחיל לפני הסוף" ארוך מכל החגיגה'); return out; }
   out.rows = C.cost.map((c, i) => { const base = Math.ceil(c / out.cycleH); const keep = base + (+T.extra || 0); const pr = p.val[i]; return { c, base, keep, pr, send: pr == null ? null : Math.floor(pr - keep) }; });
   if (out.rows.some(r => r.pr == null)) out.errs.push('חסר ייצור – הקלד את מה שחסר');
+  else {   // כפר שחסר בו משאב (מיני-קרופר): אפשר לחשב לפי סך כל המשאבים ולאזן בסחר עם זהב לפני החגיגה
+    const short = out.rows.filter(r => r.send < 0);
+    const K = Math.ceil(C.cost.reduce((a, b) => a + b, 0) / out.cycleH) + 4 * (+T.extra || 0);
+    const totProd = out.rows.reduce((a, r) => a + r.pr, 0);
+    out.pool = { K, totProd, can: short.length > 0 && totProd >= K, on: false };
+    if (out.pool.can && T.npc && T.npc[T.vid]) {
+      out.pool.on = true;
+      out.pool.part = (T.npcPart && T.npcPart[T.vid]) || 0;   // מהמשאב החסר: כלום (0) או חצי (0.5) מהייצור
+      for (const r of short) { r.send = Math.floor(r.pr * out.pool.part); r.keep = r.pr - r.send; r.short = true; }
+      const non = out.rows.filter(r => !r.short); const D = K - out.rows.reduce((a, r) => a + r.keep, 0);
+      if (D > 0) { const sur = non.map(r => r.pr - r.keep); const S = sur.reduce((a, b) => a + b, 0); non.forEach((r, j) => { r.keep += Math.ceil(D * sur[j] / S); r.send = Math.floor(r.pr - r.keep); }); }
+    }
+  }
   const v = V();
   if (v && v.cap) { const big = Math.max(C.cost[0], C.cost[1], C.cost[2]); if (v.cap.W && v.cap.W < big) out.warns.push(`המחסן (${nf(v.cap.W)}) קטן מהעלות (${nf(big)}) – אי אפשר לאגור לחגיגה`); if (v.cap.G && v.cap.G < C.cost[3]) out.warns.push(`האסם (${nf(v.cap.G)}) קטן מהעלות (${nf(C.cost[3])})`); }
   return out;
@@ -186,13 +199,18 @@ function render() {
   const neg = o.rows.filter(r => r.send < 0);
   h += `<h2>לשלוח בכל שעה</h2>`;
   h += `<div class="chips"><span class="chip">חגיגה ${o.C.name} ברמה ${o.th.lvl}: ${hms(o.sec)}</span>${+T.early ? `<span class="chip c">מתחילים ${T.early} ש׳ לפני הסוף → כל ${hms(o.cycleH * 3600)}</span>` : ''}<span class="chip">+${nf(o.C.cp)} נק"ת לחגיגה · ${(24 / o.cycleH).toFixed(2)} חגיגות ליום</span></div>`;
-  h += `<div class="send">${o.rows.map((r, i) => `<div class="${r.send < 0 ? 'neg' : r.send === 0 ? 'zero' : ''}"><span class="r">${RIC[i]} ${RES[i]}</span><b>${r.send < 0 ? '−' + nf(-r.send) : nf(r.send)}</b><span class="keep">${r.send < 0 ? 'חסר לחגיגה' : `משאיר ${nf(r.keep)}`}</span></div>`).join('')}</div>`;
+  h += `<div class="send">${o.rows.map((r, i) => `<div class="${r.send < 0 ? 'neg' : r.send === 0 ? 'zero' : ''}"><span class="r">${RIC[i]} ${RES[i]}</span><b>${r.send < 0 ? '−' + nf(-r.send) : nf(r.send)}</b><span class="keep">${r.send < 0 ? 'חסר לחגיגה' : r.short ? (r.send ? `חצי · משאיר ${nf(r.keep)}` : `לא שולחים · נשאר הכל (${nf(r.pr)})`) : `משאיר ${nf(r.keep)}`}</span></div>`).join('')}</div>`;
   const tot = o.rows.reduce((a, r) => a + Math.max(0, r.send), 0);
-  if (neg.length) h += `<p class="verdict no">הכפר לא מחזיק חגיגה ${o.C.name} ברצף לבד: חסר ${neg.map(r => `${nf(-r.send)} ${RES[o.rows.indexOf(r)]}`).join(', ')} לשעה. בחגיגה קטנה, או בהתחלה מאוחרת יותר, או שמישהו ישלים.</p>`;
+  if (o.pool && (o.pool.can || o.pool.on)) h += `<p style="margin:6px 0"><button type="button" id="npc" aria-pressed="${o.pool.on}" style="${o.pool.on ? 'background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700' : ''}">⚖ לפי סך המשאבים – לאזן בזהב לפני החגיגה</button></p>`;
+  if (o.pool && o.pool.on) h += `<div class="row2" style="align-items:center;margin:4px 0"><span class="note">מהמשאבים החסרים לשלוח:</span><div class="pills" id="npcPart"><button type="button" data-p="0" aria-pressed="${!o.pool.part}">כלום</button><button type="button" data-p="0.5" aria-pressed="${o.pool.part === 0.5}">חצי</button></div></div>`;
+  if (o.pool && o.pool.on) h += `<p class="verdict yes">נשאר בכפר ${nf(o.pool.K)} לשעה מכל המשאבים יחד = ${nf(o.pool.K * o.cycleH)} עד החגיגה (צריך ${nf(o.C.cost.reduce((a, b) => a + b, 0))}). לפני החגיגה: סחר במשאבים עם זהב.${o.pool.part ? ' כל מה שנשלח מהחסרים ירד אחד-לאחד ממה שנשלח מהשאר.' : ''}</p>`;
+  else if (neg.length) h += `<p class="verdict no">הכפר לא מחזיק חגיגה ${o.C.name} ברצף לבד: חסר ${neg.map(r => `${nf(-r.send)} ${RES[o.rows.indexOf(r)]}`).join(', ')} לשעה. ${o.pool && o.pool.can ? 'בסך הכל יש מספיק – לחץ על ⚖ כדי לחשב לפי סך המשאבים.' : `גם בסך הכל אין מספיק (${nf(o.pool ? o.pool.totProd : 0)} לשעה, צריך ${nf(o.pool ? o.pool.K : 0)}). בחגיגה קטנה, או בהתחלה מאוחרת יותר, או שמישהו ישלים.`}</p>`;
   for (const w of o.warns) h += `<p class="verdict no">${esc(w)}</p>`;
   h += `<p class="note" style="margin:4px 0 8px">סה"כ ${nf(tot)} לשעה · ${nf(tot * 24)} ליום. <button type="button" id="copy" style="padding:2px 10px;font-size:.82rem">📋 העתק</button> <span id="copyMsg"></span></p>`;
   h += `<div class="tbl"><table class="mini"><thead><tr><th></th><th class="n">עלות</th><th class="n">÷ ${o.cycleH.toFixed(2)} ש׳</th><th class="n">+ תוספת</th><th class="n">ייצור</th><th class="n">לשלוח</th></tr></thead><tbody>${o.rows.map((r, i) => `<tr><td>${RIC[i]} ${RES[i]}</td><td class="n">${nf(r.c)}</td><td class="n">${nf(r.base)}</td><td class="n">${nf(r.keep)}</td><td class="n">${nf(r.pr)}</td><td class="n"><b>${nf(r.send)}</b></td></tr>`).join('')}</tbody></table></div>`;
   $('out').innerHTML = h;
+  if ($('npcPart')) $('npcPart').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (!b) return; T.npcPart = T.npcPart || {}; T.npcPart[T.vid] = +b.dataset.p; save(); render(); });
+  if ($('npc')) $('npc').addEventListener('click', () => { T.npc = T.npc || {}; T.npc[T.vid] = !T.npc[T.vid]; save(); render(); });
   $('copy').addEventListener('click', async () => { const v = V(); const t = `${v ? v.name : ''} – חגיגה ${o.C.name}, לשלוח בכל שעה: ` + o.rows.map((r, i) => `${RES[i]} ${Math.max(0, r.send)}`).join(' · '); try { await navigator.clipboard.writeText(t); $('copyMsg').textContent = 'הועתק ✓'; } catch (e) { $('copyMsg').textContent = t; } });
   renderMerch(o, tot);
 }
