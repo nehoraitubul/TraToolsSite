@@ -350,6 +350,10 @@
     }
     out.pages = Object.values(latest).sort((a, b) => a.seen - b.seen);
     out.tiles = Object.values(out.tiles);
+    // מאיזה שרת הקובץ: הכתובת של הבקשות למשחק (ts10.x1.america.travian.com) והשם מה-<title> (America 10)
+    const hc = {}; for (const e of entries) { const m = String(e.request && e.request.url || '').match(/^https?:\/\/([^\/:]+\.travian\.[a-z.]+)\//i); if (m && !/^(www|support|lobby|cdn|gpack|login|identity)\./i.test(m[1])) hc[m[1].toLowerCase()] = (hc[m[1].toLowerCase()] || 0) + 1; }
+    const hs = Object.keys(hc).sort((a, b) => hc[b] - hc[a]); if (hs.length) out.host = hs[0];
+    for (const e of entries) { const c = e.response && e.response.content || {}; if (!/text\/html/.test(c.mimeType || '') || !c.text || c.encoding === 'base64') continue; const t = c.text.match(/<title>\s*([^<]{2,40}?)\s*<\/title>/); if (t) { out.serverName = clean(unent(t[1])); break; } }
     return out;
   }
 
@@ -361,6 +365,16 @@
 const TT_EXT_ID = 'chigdpfjkjokdcalillpihhlmocicape', OBSKEY = 'tt-obs-v1', OBS_CAP = 60;
 function extCall(op) { return new Promise(res => { try { if (!window.chrome || !chrome.runtime || !chrome.runtime.sendMessage) return res(null); chrome.runtime.sendMessage(TT_EXT_ID, { op }, r => { if (chrome.runtime.lastError || !r || r.error) return res(null); res(r); }); } catch (e) { res(null); } }); }
 function isExtExport(j) { return !!(j && j.tt === 'ext' && Array.isArray(j.pages) && Array.isArray(j.tiles)); }
+// נתוני התוסף מכמה שרתים: כל דף/משבצת מסומנים בשרת (גרסה 1.1). לוקחים רק שרת אחד, ומנקים את הסימון מהמפתחות של התצפיות
+const extHostOf = u => { const m = String(u || '').match(/^https?:\/\/([^\/:]+)/); return m ? m[1].toLowerCase() : null; };
+function extHosts(d) {   // שרת → הזמן האחרון שנראה בו נתון
+  const h = {}; const see = (x, t) => { if (x) h[x] = Math.max(h[x] || 0, t || 0); };
+  for (const p of (d.pages || [])) see(p.host || extHostOf(p.url), p.seen); for (const t of (d.tiles || [])) see(t.host, t.seen); return h;
+}
+function extForHost(d, host) {
+  const obs = {}; for (const k in (d.obs || {})) { const i = k.indexOf('#'); const hh = i > 0 ? k.slice(0, i) : null; if (hh === host) obs[k.slice(i + 1)] = d.obs[k]; }
+  return { pages: (d.pages || []).filter(p => (p.host || extHostOf(p.url)) === host), tiles: (d.tiles || []).filter(t => t.host === host), symbols: (d.symbols || []).filter(s => s.host === host), obs, host };
+}
 function loadObs() { try { return JSON.parse(localStorage.getItem(OBSKEY) || 'null') || {}; } catch (e) { return {}; } }
 function mergeObs(obs) {   // תצפיות חיות: [t, {animal:n}, tEnd] לכל נווה; איחוד לפי זמן
   if (!obs || typeof obs !== 'object') return 0; const O = loadObs(); let n = 0;
@@ -371,6 +385,73 @@ function mergeObs(obs) {   // תצפיות חיות: [t, {animal:n}, tEnd] לכ�
 const extFmt = t => t ? new Date(t).toLocaleString('he-IL', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }) : '';
 
 // ---- ייבוא אחד לכל האתר: קובץ HAR / קובץ תוסף / התוסף עצמו נכנסים לכל המאגרים, לא משנה באיזה דף אתה
+// ---- פרופילים: כל שרת עם מאגר נתונים משלו. הנתונים של הפרופיל הפעיל יושבים במפתחות הרגילים (כל הדפים קוראים אותם כרגיל);
+// במעבר פרופיל הם עוברים ל-tt@<id>:<מפתח> ונטענים הנתונים של הפרופיל השני.
+const TTProf = (function () {
+  const LK = 'tt-prof-list', AK = 'tt-prof-active', ST = 'tt@';
+  const DATA = ['tt-cp-v2', 'tt-cp-levels-v1', 'tt-sim-state-v1', 'cropOrder.v2', 'tt-transfers-v1', 'tt-oases-v1', 'tt-map-v1', 'tt-map-sync-v1', 'tt-obs-v1', 'tt-pages-last', 'tt-ext-at', 'tt-cata-v1', 'tt-attack-v1', 'tt-sync-state'];
+  const get = k => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+  const set = (k, v) => localStorage.setItem(k, v);
+  const del = k => { try { localStorage.removeItem(k); } catch (e) {} };
+  let list = []; try { list = JSON.parse(get(LK) || 'null') || []; } catch (e) {}
+  if (!list.some(p => p.id === 'main')) list.unshift({ id: 'main', name: 'השרת הראשי', host: null, at: 0 });
+  let active = get(AK) || 'main'; if (!list.some(p => p.id === active && !p.del)) active = 'main';
+  const live = () => list.filter(p => !p.del);
+  function save() { try { set(LK, JSON.stringify(list)); } catch (e) {} if (window.TSync) TSync.touch(LK); }
+  const slug = t => String(t || '').toLowerCase().trim().replace(/^https?:\/\//, '').replace(/\/.*$/, '').replace(/[^a-z0-9.\u0590-\u05ff]+/g, '-').replace(/^-|-$/g, '').slice(0, 60);
+  const cur = () => list.find(p => p.id === active);
+  const byHost = h => live().find(p => p.host && p.host === h);
+  function hasData() { const c = get('tt-cp-v2'); return !!(c && c.length > 40); }
+  function myDids() { try { const c = JSON.parse(get('tt-cp-v2') || 'null'); return c && c.villages ? Object.keys(c.villages) : []; } catch (e) { return []; } }
+  function switchTo(id) {   // מעביר את הנתונים – בלי לאבד כלום גם אם נכשל באמצע
+    if (id === active || !live().some(p => p.id === id)) return false;
+    const mine = {}, theirs = {};
+    for (const k of DATA) { mine[k] = get(k); theirs[k] = get(ST + id + ':' + k); }
+    try {
+      for (const k of DATA) { del(k); del(ST + id + ':' + k); }
+      for (const k of DATA) { if (mine[k] != null) set(ST + active + ':' + k, mine[k]); if (theirs[k] != null) set(k, theirs[k]); }
+      set(AK, id); active = id; window.TT_PROF_SWITCHED = true; return true;
+    } catch (e) {   // מחזירים את המצב הקודם
+      for (const k of DATA) { del(k); del(ST + active + ':' + k); del(ST + id + ':' + k); }
+      for (const k of DATA) { try { if (mine[k] != null) set(k, mine[k]); if (theirs[k] != null) set(ST + id + ':' + k, theirs[k]); } catch (e2) {} }
+      throw new Error('אין מספיק מקום בדפדפן למעבר פרופיל');
+    }
+  }
+  function add(name, host) {
+    host = host ? slug(host) : null; name = String(name || host || 'שרת חדש').trim().slice(0, 40);
+    const id = host || 'n-' + slug(name); const ex = list.find(p => p.id === id);
+    if (ex) { ex.del = false; if (name) ex.name = name; ex.at = Date.now(); save(); return ex; }
+    const p = { id, name, host, at: Date.now() }; list.push(p); save(); return p;
+  }
+  function rename(id, name) { const p = list.find(x => x.id === id); if (p && name) { p.name = String(name).trim().slice(0, 40); p.at = Date.now(); save(); } }
+  function setHost(id, host) { const p = list.find(x => x.id === id); if (p) { p.host = host; p.at = Date.now(); save(); } }
+  function remove(id) {   // רק פרופיל שלא פעיל; הנתונים שלו נמחקים מהמכשיר
+    if (id === active || id === 'main') return false; const p = list.find(x => x.id === id); if (!p) return false;
+    for (const k of DATA) del(ST + id + ':' + k); p.del = true; p.at = Date.now(); save(); return true;
+  }
+  function mergeList(json) {   // רשימת הפרופילים מהסנכרון: איחוד לפי מזהה, החדש קובע (כולל מחיקה)
+    let other = []; try { other = JSON.parse(json) || []; } catch (e) {}
+    for (const o of other) { const m = list.find(p => p.id === o.id); if (!m) list.push(o); else if ((o.at || 0) > (m.at || 0)) Object.assign(m, o); }
+    try { set(LK, JSON.stringify(list)); } catch (e) {} return JSON.stringify(list);
+  }
+  // לאיזה פרופיל שייך קובץ HAR: לפי כתובת השרת; בפעם הראשונה – לפי הכפרים (מזהי כפר משותפים = אותו חשבון ואותו שרת)
+  function route(b) {
+    const host = b && b.host; if (!host) return { act: 'same' };
+    const c = cur(); if (c.host === host) return { act: 'same' };
+    const ex = byHost(host); if (ex) return { act: 'switch', id: ex.id, name: ex.name };
+    if (!c.host) {
+      if (!hasData()) return { act: 'adopt' };
+      const dids = new Set(myDids()); const fileDids = []; for (const p of (b.pages || [])) for (const v of (p.villages || [])) fileDids.push(String(v.did));
+      if (fileDids.some(d => dids.has(d))) return { act: 'adopt' };
+      if (fileDids.length) return { act: 'new' };
+      return { act: 'ask' };
+    }
+    return { act: 'new' };
+  }
+  return { DATA, LK, get id() { return active; }, get list() { return live(); }, cur, byHost, switchTo, add, rename, setHost, remove, mergeList, route };
+})();
+window.TTProf = TTProf;   // const בראש הקובץ לא נהיה window.TTProf לבד – sync.js צריך אותו
+
 const TTData = (function () {
   const CPKEY = 'tt-cp-v2', MAPKEY = 'tt-map-v1', LASTKEY = 'tt-pages-last';
   const touch = k => { try { if (window.TSync) TSync.touch(k); } catch (e) {} };
@@ -471,6 +552,9 @@ const TTData = (function () {
 .sitenav .bar .tbtn{font:inherit;font-size:.85rem;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:inherit;cursor:pointer;white-space:nowrap}
 .sitenav .bar .tbtn.ok{border-color:#2b7a3b;color:#2b7a3b}
 .sitenav .bar .tmsg{font-size:.8rem;color:var(--muted);flex-basis:100%}
+.sitenav .tprof{display:inline-flex;gap:3px;align-items:center}.sitenav .tprof select{font:inherit;font-size:.85rem;font-weight:700;padding:4px 6px;border-radius:8px;border:1px solid var(--accent);background:var(--surface);color:var(--accent);max-width:11em}
+.sitenav .tprofp{flex-basis:100%;display:flex;flex-direction:column;gap:6px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:.85rem}.sitenav .tprofp.hidden{display:none}.sitenav .tprofp .r{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.sitenav .tprofp input{font:inherit;font-size:.85rem;padding:4px 6px;border-radius:6px;border:1px solid var(--line);background:var(--bg);color:inherit;min-width:0}.sitenav .tprofp .note{color:var(--muted);font-size:.78rem}
+.sitenav .bar .tbtn.danger{border-color:#a3332a;color:#a3332a}
 .sitenav .bar .tmsg:empty{display:none}
 .sitenav .bar .tmsg a{color:var(--accent)}
 .hidden{display:none!important}
@@ -485,11 +569,38 @@ section[data-sub][hidden]{display:none}
   const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st);
   const nav = document.querySelector('nav.sitenav'); if (!nav) return;
   nav.innerHTML = `<div class="tabs">${PAGES.map(([h, n]) => `<a href="${h}"${h === here ? ' aria-current="page"' : ''}>${n}</a>`).join('')}</div>
-<div class="bar"><span class="brand" title="TraTools – כלים לטרוויאן"><svg class="logo" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><defs><linearGradient id="ttg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe4a0"/><stop offset=".5" stop-color="#d9a441"/><stop offset="1" stop-color="#8a5a12"/></linearGradient></defs><path d="M32 4 C 40 2, 46 8, 52 8 C 58 14, 62 22, 60 30 C 62 38, 58 46, 54 52 C 46 60, 36 58, 28 60 C 18 58, 8 54, 6 44 C 2 36, 6 26, 8 20 C 12 10, 22 6, 32 4 Z" fill="#2f5d9a"/><circle cx="32" cy="32" r="21" fill="none" stroke="#bcd3f2" stroke-width="1.5" opacity=".7"/><text x="32" y="43" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="30" fill="url(#ttg)">T</text></svg>TraTools</span><button type="button" class="tbtn" id="ttImportBtn" title="קובץ HAR (DevTools → Export HAR) או הקובץ של התוסף">📂 ייבוא</button><input type="file" id="ttImportFile" accept=".har,.json,application/json" style="display:none"><button type="button" class="tbtn hidden" id="extRefresh" title="התוסף TraTools Listener">🧩 תוסף</button><span id="syncbar"></span><span class="tmsg" id="ttMsg"></span></div>`;
+<div class="bar"><span class="brand" title="TraTools – כלים לטרוויאן"><svg class="logo" viewBox="0 0 64 64" width="26" height="26" aria-hidden="true"><defs><linearGradient id="ttg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbe4a0"/><stop offset=".5" stop-color="#d9a441"/><stop offset="1" stop-color="#8a5a12"/></linearGradient></defs><path d="M32 4 C 40 2, 46 8, 52 8 C 58 14, 62 22, 60 30 C 62 38, 58 46, 54 52 C 46 60, 36 58, 28 60 C 18 58, 8 54, 6 44 C 2 36, 6 26, 8 20 C 12 10, 22 6, 32 4 Z" fill="#2f5d9a"/><circle cx="32" cy="32" r="21" fill="none" stroke="#bcd3f2" stroke-width="1.5" opacity=".7"/><text x="32" y="43" text-anchor="middle" font-family="Georgia, serif" font-weight="700" font-size="30" fill="url(#ttg)">T</text></svg>TraTools</span><span class="tprof"><select id="ttProf" title="השרת – לכל שרת נתונים משלו"></select><button type="button" class="tbtn" id="ttProfSet" title="שרתים: הוספה, שינוי שם, מחיקה">⚙</button></span><button type="button" class="tbtn" id="ttImportBtn" title="קובץ HAR (DevTools → Export HAR) או הקובץ של התוסף">📂 ייבוא</button><input type="file" id="ttImportFile" accept=".har,.json,application/json" style="display:none"><button type="button" class="tbtn hidden" id="extRefresh" title="התוסף TraTools Listener">🧩 תוסף</button><span id="syncbar"></span><span class="tmsg" id="ttMsg"></span><div class="tprofp hidden" id="ttProfPanel"></div></div>`;
   const $ = id => document.getElementById(id);
   let msgTimer = null;
   function msg(html, keep) { $('ttMsg').innerHTML = html || ''; clearTimeout(msgTimer); if (html && !keep) msgTimer = setTimeout(() => { $('ttMsg').innerHTML = ''; }, 12000); }
   window.ttMsg = msg;
+  const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  async function syncFlush() { try { if (window.TSync && TSync.user) await Promise.race([TSync.push(), new Promise(r => setTimeout(r, 4000))]); } catch (e) {} }
+  // ---- בחירת שרת
+  function profUI() {
+    const sel = $('ttProf');
+    sel.innerHTML = TTProf.list.map(p => `<option value="${esc(p.id)}"${p.id === TTProf.id ? ' selected' : ''}>🌍 ${esc(p.name)}</option>`).join('') + '<option value="+">＋ שרת חדש…</option>';
+  }
+  profUI();
+  $('ttProf').addEventListener('change', async () => {
+    const v = $('ttProf').value;
+    if (v === '+') { profUI(); openPanel(true); return; }
+    msg('עובר שרת...', true); await syncFlush();
+    try { TTProf.switchTo(v); location.reload(); } catch (e) { msg(esc(e.message)); profUI(); }
+  });
+  function openPanel(focusNew) {
+    const P = $('ttProfPanel'); const c = TTProf.cur();
+    P.innerHTML = `<div class="r"><b>השרת הפעיל:</b><input id="ttPfName" value="${esc(c.name)}" style="width:10em"><button type="button" class="tbtn" id="ttPfRen">שמור שם</button><span class="note">${c.host ? esc(c.host) : 'כתובת: תיקבע בייבוא הראשון'}</span></div>
+      <div class="r"><b>שרת חדש:</b><input id="ttPfNew" placeholder="שם (למשל בדיקות)" style="width:9em"><input id="ttPfHost" dir="auto" placeholder="כתובת השרת (לא חובה)" style="width:12em"><button type="button" class="tbtn" id="ttPfAdd">＋ הוסף ועבור</button></div>
+      <div class="note">ייבוא קובץ HAR מזהה את השרת לבד לפי הכתובת שלו, ופותח לו פרופיל אם צריך. רשימת השרתים עוברת לטלפון בסנכרון.</div>
+      ${TTProf.list.filter(p => p.id !== TTProf.id && p.id !== 'main').map(p => `<div class="r"><span>${esc(p.name)}</span><button type="button" class="tbtn danger" data-del="${esc(p.id)}">🗑 מחק את ${esc(p.name)} מהמכשיר</button></div>`).join('')}`;
+    P.classList.remove('hidden');
+    $('ttPfRen').addEventListener('click', () => { TTProf.rename(TTProf.id, $('ttPfName').value); profUI(); msg('נשמר'); });
+    $('ttPfAdd').addEventListener('click', async () => { const n = $('ttPfNew').value.trim(), h = $('ttPfHost').value.trim(); if (!n && !h) { $('ttPfNew').focus(); return; } const p = TTProf.add(n, h); await syncFlush(); try { TTProf.switchTo(p.id); location.reload(); } catch (e) { msg(esc(e.message)); } });
+    P.querySelectorAll('[data-del]').forEach(b => b.addEventListener('click', () => { if (!b.classList.contains('armed')) { b.classList.add('armed'); b.textContent = 'בטוח? כל הנתונים שלו במכשיר יימחקו – לחץ שוב'; return; } TTProf.remove(b.dataset.del); profUI(); openPanel(); }));
+    if (focusNew) $('ttPfNew').focus();
+  }
+  $('ttProfSet').addEventListener('click', () => { const P = $('ttProfPanel'); if (P.classList.contains('hidden')) openPanel(); else P.classList.add('hidden'); });
   // ---- ייבוא קובץ: נכנס לכל המאגרים של האתר (כפרים, כוחות/חיות, מפה, נאות, תצפיות), והדף נטען מחדש
   $('ttImportBtn').addEventListener('click', () => $('ttImportFile').click());
   $('ttImportFile').addEventListener('change', async ev => {
@@ -498,11 +609,27 @@ section[data-sub][hidden]{display:none}
       const txt = await f.text(); let j, cut = '';
       try { j = JSON.parse(txt); }
       catch (e) { const s = TImport.salvageHar(txt); if (!s) throw new Error('הקובץ לא JSON תקין (' + (e.message || e).slice(0, 60) + ')'); j = s.har; cut = ` · הקובץ היה חתוך – נקראו ${s.entries} רשומות עד נקודת החיתוך`; }
-      const b = isExtExport(j) ? j : TImport.parseHar(j);
+      let b, extNote = '';
+      if (isExtExport(j)) {
+        const hs = extHosts(j), names = Object.keys(hs);
+        if (!names.length) b = j;   // קובץ מגרסה ישנה – בלי סימון שרת
+        else { const h = names.includes(TTProf.cur().host) ? TTProf.cur().host : names.sort((x, y) => hs[y] - hs[x])[0]; b = extForHost(j, h); if (names.length > 1) extNote = ` · בקובץ יש עוד ${names.length - 1} שרת(ים) – לייבוא שלהם עבור לפרופיל שלהם וייבא שוב`; }
+      } else b = TImport.parseHar(j);
+      cut += extNote;
       if (!b || (!(b.pages && b.pages.length) && !(b.tiles && b.tiles.length))) { msg('לא מצאתי בקובץ דפי כפר או מפה (ב-HAR: סינון All + Preserve log).'); ev.target.value = ''; return; }
       const src = isExtExport(j) ? `קובץ תוסף מ-${extFmt(j.exportedAt)}` : 'HAR';
-      const m = TTData.apply(b, true);   // קובץ = תמונת מצב: נאות ישנות שלא בקובץ נמחקות (התוסף רק מוסיף)
-      done(`${m || 'אין בקובץ שום דבר חדש יותר ממה שכבר יש'} (${src})${cut}`);
+      const go = (note) => { const m = TTData.apply(b, true);   // קובץ = תמונת מצב: נאות ישנות שלא בקובץ נמחקות (התוסף רק מוסיף)
+        done(`${note ? note + ' · ' : ''}${m || 'אין בקובץ שום דבר חדש יותר ממה שכבר יש'} (${src})${cut}`); };
+      const r = TTProf.route(b), nm = b.serverName || b.host;
+      if (r.act === 'same') go();
+      else if (r.act === 'adopt') { TTProf.setHost(TTProf.id, b.host); if (b.serverName && TTProf.cur().name === 'השרת הראשי') TTProf.rename(TTProf.id, b.serverName); go(); }
+      else if (r.act === 'switch') { await syncFlush(); TTProf.switchTo(r.id); go(`🌍 הקובץ מ-${r.name} – עברתי לפרופיל שלו`); }
+      else if (r.act === 'new') { const prev = TTProf.cur().name; const p = TTProf.add(nm, b.host); await syncFlush(); TTProf.switchTo(p.id); go(`🌍 שרת חדש: ${nm} – נפתח לו פרופיל משלו. ${prev} נשמר כמו שהוא (בחירה למעלה)`); }
+      else {   // אין דרך לדעת לבד: שואלים
+        msg(`הקובץ מ-<b>${esc(nm)}</b>. של איזה פרופיל הוא? <button type="button" class="tbtn" id="ttRtSame">${esc(TTProf.cur().name)}</button> <button type="button" class="tbtn" id="ttRtNew">שרת חדש</button>`, true);
+        $('ttRtSame').addEventListener('click', () => { TTProf.setHost(TTProf.id, b.host); if (b.serverName && TTProf.cur().name === 'השרת הראשי') TTProf.rename(TTProf.id, b.serverName); go(); });
+        $('ttRtNew').addEventListener('click', async () => { const p = TTProf.add(nm, b.host); await syncFlush(); TTProf.switchTo(p.id); go(`🌍 שרת חדש: ${nm}`); });
+      }
     } catch (e) { msg('הקובץ לא נקרא: ' + (e.message || e)); }
     ev.target.value = '';
   });
@@ -518,14 +645,23 @@ section[data-sub][hidden]{display:none}
     if (p) { const pm = TTData.apply(p); if (pm) done(pm); }
   }
   async function extPull(force) {   // התוסף: כל מה שחדש מאז הפעם הקודמת, לכל האתר
-    const d = await extCall('export'); if (!d) return;
+    let d = await extCall('export'); if (!d) return;
     const b = $('extRefresh'); b.classList.remove('hidden'); b.classList.add('ok'); b.textContent = '🧩 תוסף ✓'; b.title = 'התוסף מחובר' + (d.meta && d.meta.lastEvent ? ' · אירוע אחרון ' + extFmt(d.meta.lastEvent) : '') + ' – לחיצה: עדכון מלא';
     let since = 0; try { since = force ? 0 : +(localStorage.getItem('tt-ext-at') || 0); } catch (e) {}
-    const pages = (d.pages || []).filter(p => (p.seen || 0) > since), tiles = (d.tiles || []).filter(t => (t.seen || 0) > since);
+    // רק השרת של הפרופיל הפעיל. פרופיל בלי שרת עדיין: מאמצים את השרת שהכי עדכני בתוסף – אם הכפרים שלו הם הכפרים השמורים (כמו בייבוא קובץ)
+    const hs = extHosts(d), names = Object.keys(hs);
+    let host = TTProf.cur().host, otherNote = '';
+    if (names.length) {
+      if (!host) { const cand = names.sort((x, y) => hs[y] - hs[x])[0]; const r = TTProf.route(extForHost(d, cand)); if (r.act === 'adopt') { TTProf.setHost(TTProf.id, cand); host = cand; } else { if (force) msg(`התוסף: הנתונים מ-${esc(cand)}, לא ברור שזה הפרופיל הזה – בחר את השרת למעלה או ייבא קובץ`); return; } }
+      d = Object.assign({}, d, extForHost(d, host));
+      const other = names.filter(x => x !== host && hs[x] > since);
+      if (other.length) otherNote = ` · יש בתוסף גם נתונים מ-${other.map(esc).join(', ')} – ייכנסו כשתעבור לפרופיל של השרת הזה`;
+    } else if (TTProf.list.length > 1) { if (force) msg('התוסף: גרסה ישנה בלי סימון שרת – לא ייבאתי (צריך תוסף 1.1)'); return; }
+    let pages = (d.pages || []).filter(p => (p.seen || 0) > since), tiles = (d.tiles || []).filter(t => (t.seen || 0) > since);
     try { localStorage.setItem('tt-ext-at', String(d.exportedAt || Date.now())); } catch (e) {}
-    if (!pages.length && !tiles.length) { mergeObs(d.obs); if (force) msg('התוסף: אין חדש'); return; }
+    if (!pages.length && !tiles.length) { mergeObs(d.obs); if (force) msg('התוסף: אין חדש' + otherNote); return; }
     const m = TTData.apply({ pages, tiles, symbols: d.symbols, obs: d.obs });
-    if (m) done(m + ' (מהתוסף)'); else if (force) msg('התוסף: אין חדש');
+    if (m) done(m + ' (מהתוסף)' + otherNote); else if (force) msg('התוסף: אין חדש' + otherNote);
   }
   $('extRefresh').addEventListener('click', () => extPull(true));
   window.ttExtPull = extPull;

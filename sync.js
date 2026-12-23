@@ -3,12 +3,23 @@
 // הסיסמה לא יוצאת מהדפדפן: המפתח בשרת הוא SHA-256 של (שם משתמש + סיסמה).
 (function () {
   const URL = (window.TRACK_URL || '').trim();
-  const KEYS = ['tt-cp-v2', 'tt-sim-state-v1', 'cropOrder.v2', 'tt-transfers-v1', 'tt-oases-v1', 'tt-map-sync-v1', 'tt-cata-v1', 'tt-attack-v1'];
+  const KEYS = ['tt-cp-v2', 'tt-sim-state-v1', 'cropOrder.v2', 'tt-transfers-v1', 'tt-oases-v1', 'tt-map-sync-v1', 'tt-cata-v1', 'tt-attack-v1', 'tt-prof-list'];
+  // פרופילים (שרתים): כל פרופיל נשמר בשרת תחת מפתח משלו. הראשי – המפתח הרגיל (כמו תמיד); אחר – גיבוב של המפתח + מזהה הפרופיל
+  const PID = (window.TTProf && TTProf.id) || 'main';
+  const STATE = 'tt-sync-state';   // ts/sig/pending/last – של הפרופיל הפעיל (עובר איתו במעבר)
   const MAPKEY = 'tt-map-v1', MAPSYNC = 'tt-map-sync-v1', MAP_RADIUS = 40;   // המפה המלאה לא מסתנכרנת (גדולה); רק נאות וכפרים ברדיוס מהכפרים שלי
   const META = 'tt-sync-meta';
   let meta = { user: '', key: '', ts: {}, sig: {}, pending: [], last: 0 };
-  try { const m = JSON.parse(localStorage.getItem(META) || 'null'); if (m && m.key) meta = Object.assign(meta, m); } catch (e) {}
-  const saveMeta = () => { try { localStorage.setItem(META, JSON.stringify(meta)); } catch (e) {} };
+  try {
+    const m = JSON.parse(localStorage.getItem(META) || 'null'); if (m && m.key) meta = Object.assign(meta, m);
+    const st = JSON.parse(localStorage.getItem(STATE) || 'null');
+    if (st) Object.assign(meta, { ts: st.ts || {}, sig: st.sig || {}, pending: st.pending || [], last: st.last || 0 });
+    else if (PID !== 'main') Object.assign(meta, { ts: {}, sig: {}, pending: [], last: 0 });   // פרופיל חדש: מתחיל נקי (בגרסה הקודמת הכל ישב ב-META = הראשי)
+  } catch (e) {}
+  const saveMeta = () => {
+    if (window.TT_PROF_SWITCHED) return;   // הדף עובר פרופיל – לא לדרוס את המצב של הפרופיל החדש
+    try { localStorage.setItem(META, JSON.stringify({ user: meta.user, key: meta.key })); localStorage.setItem(STATE, JSON.stringify({ ts: meta.ts, sig: meta.sig, pending: meta.pending, last: meta.last })); } catch (e) {}
+  };
   let status = { state: meta.key ? 'idle' : 'off', text: '', stale: false };
   let timer = null, inflight = false, booted = false; const early = new Set(), serverHas = new Set();   // שינויים לפני המשיכה הראשונה לא מקבלים חותמת זמן
 
@@ -30,10 +41,12 @@
     return H.map(v => v.toString(16).padStart(8, '0')).join('');
   }
   const sig = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36) + s.length; };
+  const rkey = () => PID === 'main' ? meta.key : sha256('tt1-prof:' + meta.key + ':' + PID);
 
   // ---- שרת
   async function call(body) {
     if (!URL) throw new Error('no url');
+    if (body.key) body = Object.assign({}, body, { key: rkey() });
     const r = await fetch(URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(body) });
     const t = await r.text(); return JSON.parse(t);
   }
@@ -43,6 +56,10 @@
     for (const k of KEYS) {
       const it = items && items[k]; if (!it || !it.data) continue;
       const lts = meta.ts[k] || 0;
+      if (k === 'tt-prof-list' && window.TTProf) {   // רשימת השרתים: איחוד, לא דריסה
+        if (adopt || it.ts > lts) { const merged = TTProf.mergeList(it.data); meta.ts[k] = Math.max(it.ts, lts); meta.sig[k] = sig(it.data); if (merged !== it.data && !meta.pending.includes(k)) meta.pending.push(k); }
+        continue;
+      }
       if (adopt || it.ts > lts) { if (localStorage.getItem(k) !== it.data) n++; localStorage.setItem(k, it.data); meta.ts[k] = it.ts; meta.sig[k] = sig(it.data); meta.pending = meta.pending.filter(x => x !== k); if (k === MAPSYNC) mergeMapIn(it.data); }
     }
     return n;
@@ -116,7 +133,7 @@
     boot(); await push(); meta.last = Date.now(); saveMeta(); setStatus('ok');
     if (n > 0) reloadSoon();
   }
-  function logout() { localStorage.removeItem(META); meta = { user: '', key: '', ts: {}, sig: {}, pending: [], last: 0 }; setStatus('off'); }
+  function logout() { localStorage.removeItem(META); localStorage.removeItem(STATE); meta = { user: '', key: '', ts: {}, sig: {}, pending: [], last: 0 }; setStatus('off'); }
   function reloadSoon() { try { sessionStorage.setItem('tt-sync-reload', String(Date.now())); } catch (e) {} location.reload(); }
   function canReload() { try { const t = +sessionStorage.getItem('tt-sync-reload') || 0; return Date.now() - t > 3000; } catch (e) { return true; } }
 
@@ -159,7 +176,7 @@
   });
   window.addEventListener('pagehide', () => {
     if (!meta.key || !meta.pending.length || !URL) return;
-    try { navigator.sendBeacon(URL, new Blob([JSON.stringify({ op: 'put', key: meta.key, items: localItems(meta.pending) })], { type: 'text/plain;charset=utf-8' })); } catch (e) {}
+    try { navigator.sendBeacon(URL, new Blob([JSON.stringify({ op: 'put', key: rkey(), items: localItems(meta.pending) })], { type: 'text/plain;charset=utf-8' })); } catch (e) {}
   });
   window.TSync = { touch, login, logout, pull: () => pull(false), push, keys: KEYS, mapChanged, get user() { return meta.user; } };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
