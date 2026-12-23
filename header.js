@@ -520,7 +520,12 @@ const TTData = (function () {
     }
     if (!S.cur || !S.villages[S.cur]) S.cur = S.order[0] || null;
     try { localStorage.setItem(CPKEY, JSON.stringify(S)); touch(CPKEY); } catch (e) {}
-    try { localStorage.setItem(LASTKEY, JSON.stringify({ at: Date.now(), pages })); } catch (e) {}   // לדפים עם מצב משלהם (תחילת משחק)
+    try {   // לדפים עם מצב משלהם (תחילת משחק): הדף האחרון מכל סוג לכל כפר, גם אם הגיעו בייבואים שונים (התוסף שולח בכל פעם רק את החדש)
+      const now = Date.now(), pk = p => p.type + '@' + (p.activeDid ?? p.villageName ?? ''), keep = {}; let old = null; try { old = JSON.parse(localStorage.getItem(LASTKEY) || 'null'); } catch (e) {}
+      for (const p of (old && old.pages) || []) keep[pk(p)] = Object.assign({ imp: old.at }, p);
+      for (const p of pages) { const o = keep[pk(p)]; if (o && o.seen && p.seen && o.seen >= p.seen) continue; keep[pk(p)] = Object.assign({}, p, { imp: now }); }
+      localStorage.setItem(LASTKEY, JSON.stringify({ at: now, pages: Object.values(keep) }));
+    } catch (e) {}
     return msg;
   }
   function apply(b, replace) {   // מחזיר הודעה אחת לכל מה שנכנס
