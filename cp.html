@@ -84,6 +84,11 @@ tr.mark td { background: var(--cp-soft); color: var(--cp); font-weight: 700; tex
 .route div { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px dotted var(--line); padding: 2px 0; }
 .route .tot { grid-column: 1/-1; border-bottom: 0; font-weight: 700; color: var(--cp); }
 
+.cel { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr) 8.5em; gap: 2px 12px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); border-inline-start: 3px solid var(--line); }
+.cel:first-child { border-top: 0; } .cel b { font-weight: 700; } .cel small { display: block; color: var(--muted); font-size: .8rem; }
+.cel .t { font-variant-numeric: tabular-nums; text-align: left; font-weight: 700; } .cel .t small { font-weight: 400; }
+.cel.run { border-inline-start-color: var(--accent); } .cel.free { border-inline-start-color: #a3332a; } .cel.free .t { color: #c0453a; }
+@media (max-width: 560px) { .cel { grid-template-columns: minmax(0, 1fr) auto; } .cel .g { grid-column: 1 / -1; } }
 </style>
 </head>
 <body>
@@ -135,13 +140,22 @@ tr.mark td { background: var(--cp-soft); color: var(--cp); font-weight: 700; tex
   </section>
 
 
+  <section data-sub="cel" data-subname="🎉 חגיגות">
+  <div class="card">
+    <h2>חגיגות בכל הכפרים</h2>
+    <div class="chips" id="celChips" style="margin:0 0 10px"></div>
+    <div id="celList"></div>
+    <p class="note" style="margin:10px 0 0">מגיע מהייבוא של "מבט-על על הכפר ← נקודות תרבות" (כל הכפרים בדף אחד) או מבניין העירייה של כל כפר. השעות בשעון השרת.</p>
+  </div>
+  </section>
+
   <section data-sub="tables" data-subname="📊 כל המבנים">
   <div class="nav" id="nav"></div>
   <div class="jump"><b>קפוץ למבנה</b><select id="jumpSel" aria-label="קפוץ למבנה"></select><button id="toTop" type="button">↑ למעלה</button></div>
   <div id="tables"></div>
   </section>
 
-  <p class="note" style="margin-top:24px">גרסה 2026-10-29</p>
+  <p class="note" style="margin-top:24px">גרסה 2026-12-24</p>
 </div>
 
 <script src="config.js"></script>
@@ -518,7 +532,25 @@ function renderTables() {
   }
   $('tables').innerHTML = h;
 }
-function renderAll(withLevels = true) { renderTabs(); if (withLevels) renderLevels(); renderPlan(); renderRank(); renderTables(); }
+// ---- חגיגות: מה רץ, מתי נגמר, ומי לא חוגג (celEnd / celSeen מהייבוא)
+const celLen = (th, great) => (great ? 60 : 24) * 3600 * Math.pow(0.964, Math.max(1, th) - 1);
+function celClock(ep) { const off = (S.account && typeof S.account.utcOff === 'number') ? S.account.utcOff : 0, d = new Date((ep + off * 3600) * 1000), p = n => String(n).padStart(2, '0'); return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`; }
+const celLeft = s => { s = Math.max(0, Math.round(s)); return `${Math.floor(s / 3600)}:${String(Math.floor(s % 3600 / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`; };
+function renderCel() {
+  const now = Date.now() / 1000, A = S.account || {}, T = RULES.culture.threshold_to_own_n_villages, ch = []; const vs = S.order.map(id => S.villages[id]).filter(Boolean);
+  if (A.cpPct != null && A.slots) { const a = A.slots > 1 ? T[A.slots] : 0, b = T[A.slots + 1]; if (b != null && a != null) { const rate = A.cpTotal || vs.reduce((q, v) => q + (v.cpGame || 0), 0), cp = a + A.cpPct * (b - a) + rate * (now - A.cpAt) / 86400; ch.push(`<span class="chip">נק"ת ${Math.round(cp).toLocaleString('en-US')} מתוך ${b.toLocaleString('en-US')}</span>`); if (rate > 0 && cp < b) ch.push(`<span class="chip">משבצת ${A.slots + 1}: ${celClock(now + (b - cp) / rate * 86400)} (בלי חגיגות נוספות)</span>`); } }
+  const st = vs.map(v => { const th = (v.L && v.L.town_hall) || 0; return { v, th, run: v.celEnd > now, seen: v.celSeen || 0 }; });
+  const run = st.filter(x => x.run), free = st.filter(x => !x.run && x.th > 0 && x.seen); if (run.length) ch.push(`<span class="chip">🎉 ${run.length} חוגגים</span>`); if (free.length) ch.push(`<span class="chip w">${free.length} עם עירייה פנויה</span>`);
+  $('celChips').innerHTML = ch.join('');
+  const rank = x => x.run ? 1 : x.th > 0 && x.seen ? 0 : x.th > 0 ? 2 : 3; st.sort((a, b) => rank(a) - rank(b) || (a.v.celEnd || 0) - (b.v.celEnd || 0));
+  $('celList').innerHTML = st.map(x => { const v = x.v, cp = v.cpGame; let t;
+    if (x.run) t = `<span data-cel="${v.celEnd}">${celLeft(v.celEnd - now)}</span><small>עד ${celClock(v.celEnd)}</small>`;
+    else if (!x.th) t = '<small>אין עירייה</small>'; else if (!x.seen) t = '<small>לא יובא</small>';
+    else t = `פנויה<small>${v.celEnd ? `נגמרה ${celClock(v.celEnd)}` : `נכון ל-${celClock(x.seen)}`}</small>`;
+    return `<div class="cel ${x.run ? 'run' : x.th && x.seen ? 'free' : ''}"><span><b><bdi>${esc(v.name)}</bdi></b><small>${x.th ? `עירייה ${x.th}` : ''}${cp != null ? `${x.th ? ' · ' : ''}${cp} נק"ת ליום` : ''}</small></span><span class="g">${x.th ? `<small>קטנה: ${cp != null ? `+${Math.min(500, cp)} · ` : ''}${celLeft(celLen(x.th, false))}</small>${x.th >= 10 ? `<small>גדולה: עד +2,000 · ${celLeft(celLen(x.th, true))}</small>` : ''}` : ''}</span><span class="t">${t}</span></div>`; }).join('') || '<p class="note">אין כפרים. ייבא קובץ.</p>';
+}
+setInterval(() => { const now = Date.now() / 1000; let over = false; document.querySelectorAll('[data-cel]').forEach(el => { const l = +el.dataset.cel - now; if (l <= 0) over = true; el.textContent = celLeft(l); }); if (over) renderCel(); }, 1000);
+function renderAll(withLevels = true) { renderCel(); renderTabs(); if (withLevels) renderLevels(); renderPlan(); renderRank(); renderTables(); }
 function applyResults(rs) {   // shared by the paste and the HAR import
   let msg = []; let cpInfo = null;
   for (const r of rs) {

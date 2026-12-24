@@ -37,6 +37,8 @@
     if (/id="resourceFieldContainer"/.test(t)) return 'dorf1';
     if (/id="villageContent"/.test(t) && /buildingSlot/.test(t)) return 'dorf2';
     if (/<html|<body/i.test(t)) {   // a raw page from a HAR: decide by the text it renders to
+      if (/id="build"[^>]*class="gid24\b/.test(t)) return 'townhall';
+      if (/id="culture_points"/.test(t)) return 'cp_html';
       const x = htmlToText(t);
       if (/נ\.ת\/יום/.test(x)) return 'cp_html';
       if (/חיילים שלך/.test(x) || /כוחות בכפרים/.test(x)) return 'troops_html';
@@ -54,9 +56,9 @@
 
   function serverInfo(text) {
     const out = {};
-    const m = clean(text).replace(/&nbsp;/g, ' ').match(/זמן שרת:?\s*(?:<[^>]*>\s*)*(\d{1,2}):(\d{2})(?::(\d{2}))?[^(]*\(UTC\s*([+-−]\s*\d{1,2}):(\d{2})\)/);
-    if (m) { out.serverClock = `${m[1]}:${m[2]}`; out.utcOffsetH = (m[4].replace(/[−\s]/g, '-').startsWith('-') ? -1 : 1) * (Math.abs(parseInt(m[4].replace(/[^\d]/g, ''), 10)) + parseInt(m[5], 10) / 60); }
-    const ts = text.match(/id="servertime"[\s\S]{0,300}?value="(\d{9,11})"/);
+    const m = clean(text).replace(/&nbsp;/g, ' ').match(/זמן שרת:?\s*(?:<[^>]*>\s*)*(\d{1,2}):(\d{2})(?::(\d{2}))?[^(]*\(UTC(?:\s*([+\-−]\s*\d{1,2}):(\d{2}))?\s*\)/);
+    if (m) { out.serverClock = `${m[1]}:${m[2]}`; out.utcOffsetH = !m[4] ? 0 : (m[4].replace(/[−\s]/g, '-').startsWith('-') ? -1 : 1) * (Math.abs(parseInt(m[4].replace(/[^\d]/g, ''), 10)) + parseInt(m[5], 10) / 60); }
+    const ts = text.match(/זמן שרת[\s\S]{0,300}?counting="up"[^>]*?value="(\d{9,11})"/) || text.match(/id="servertime"[\s\S]{0,300}?value="(\d{9,11})"/);
     if (ts) out.serverEpoch = parseInt(ts[1], 10);
     return out;
   }
@@ -75,6 +77,38 @@
       if (v.active) out.activeDid = v.did;
     }
     return out;
+  }
+
+  // מה שיש בכל דף של המשחק: שעון שרת, הכפר הפעיל, רשימת הכפרים, מלאי וייצור, ופס הנק"ת (כמה אחוז מהדרך למשבצת הבאה)
+  function pageCommon(html) {
+    const o = Object.assign({}, parseResourcesBlock(html), serverInfo(html)), v = parseVillages(html);
+    if (v.villages.length) { o.vlist = v.villages; o.activeDid = v.activeDid; const a = v.villages.find(x => x.active); if (a) o.villageName = a.name; }
+    const i = html.indexOf('class="expansionSlotInfo"');
+    if (i >= 0) { const seg = clean(unent(html.slice(i, i + 700))); const n = seg.match(/class="slots">\s*(\d+)\s*\/\s*(\d+)/), w = seg.match(/width:\s*([\d.]+)%/); if (n) { o.villagesOwned = +n[1]; o.villageSlots = +n[2]; } if (w) o.cpPct = parseFloat(w[1]) / 100; }
+    return o;
+  }
+  const hms = t => { const m = String(t || '').match(/(\d+):(\d{2}):(\d{2})/); return m ? +m[1] + m[2] / 60 + m[3] / 3600 : null; };
+  // בניין העירייה: רמה, החגיגות שאפשר לערוך, ומה רץ עכשיו
+  function parseTownHall(html) {
+    const out = { type: 'townhall', offers: [], running: [] }; const l = html.match(/class="gid24 level(\d+)"/); out.level = l ? +l[1] : null;
+    const kind = n => /גדולה/.test(n) ? 'great' : 'small'; const body = clean(unent(html));
+    const re = /class="title">\s*<a[^>]*>\s*([^<]*חגיגה[^<]*)<\/a>\s*<span class="points">\(([\d.,]+)/g; let m;
+    while ((m = re.exec(body))) { const d = body.slice(m.index, m.index + 9000).match(/inlineIcon duration"[\s\S]{0,400}?class="value\s*">\s*(\d+:\d{2}:\d{2})/); out.offers.push({ kind: kind(m[1]), cp: num(m[2]), hours: d ? hms(d[1]) : null }); }
+    const i = body.indexOf('class="under_progress"');
+    if (i >= 0) { const seg = body.slice(i, body.indexOf('</table>', i)); const rr = /class="desc">\s*([^<]+?)\s*<[\s\S]*?counting="down"[^>]*value="(\d+)"/g; while ((m = rr.exec(seg))) if (/חגיגה/.test(m[1])) out.running.push({ kind: kind(m[1]), leftH: +m[2] / 3600 }); }
+    out.celebrationLeftH = out.running.reduce((a, r) => Math.max(a, r.leftH), 0);
+    return out;
+  }
+  // מבט-על ← נקודות תרבות: לכל כפר נק"ת ליום, רמת עירייה וכמה נשאר לחגיגה
+  function parseCpHtml(html) {
+    const out = parseCp(htmlToText(html)); const i = html.indexOf('id="culture_points"'); if (i < 0) return out;
+    const seg = html.slice(i, html.indexOf('</table>', i)), rows = []; const re = /<tr\b[^>]*>([\s\S]*?)<\/tr>/g; let m;
+    while ((m = re.exec(seg))) {
+      const r = m[1], a = r.match(/class="vil[^"]*">\s*<a[^>]*newdid=(\d+)[^>]*>([\s\S]*?)<\/a>/); if (!a) continue;
+      const c = r.match(/class="cps">([\s\S]*?)<\/td>/), cel = (r.match(/class="cel[^"]*">([\s\S]*?)<\/td>/) || [])[1] || '', t = cel.match(/value="(\d+)"/), th = clean(unent(cel)).match(/רמה\s*(\d+)/);
+      rows.push({ did: a[1], name: clean(unent(a[2].replace(/<[^>]+>/g, ''))).trim(), cpPerDay: c ? num(unent(c[1].replace(/<[^>]+>/g, ''))) : null, celebrationLeftH: t ? +t[1] / 3600 : 0, th: th ? +th[1] : null });
+    }
+    if (rows.length) out.villages = rows; return out;
   }
 
   function parseDorf1(html) {
@@ -257,7 +291,13 @@
     return days * 24 + (now - hm);
   }
 
+  // דף גולמי (HTML): התוצאה של הדף + מה שיש בכל דף. דף משחק שלא מוכר נשמר כ-'page' (מלאי, נק"ת ושעון)
   function parse(text) {
+    const r = parseOne(text); if (!/<html|<body/i.test(text) || !/expansionSlotInfo|var resources/.test(text)) return r;
+    const c = pageCommon(text), known = r.type !== 'unknown' && r.type !== 'html-unknown'; if (!known) return c.stock && c.activeDid ? Object.assign({ type: 'page' }, c) : r;
+    for (const k in r) if (r[k] == null) delete r[k]; return Object.assign(c, r);
+  }
+  function parseOne(text) {
     const kind = detect(text);
     switch (kind) {
       case 'dorf1': return parseDorf1(text);
@@ -265,7 +305,8 @@
       case 'hero_attr': return parseHeroAttr(text);
       case 'hero_inv': return parseHeroInv(text);
       case 'cp': return parseCp(text);
-      case 'cp_html': return parseCp(htmlToText(text));
+      case 'cp_html': return parseCpHtml(text);
+      case 'townhall': return parseTownHall(text);
       case 'troops_html': return parseTroops(htmlToText(text));
       case 'reports_html': { const x = htmlToText(text); const si = serverInfo(text); return Object.assign(parseReports(x, si.serverClock), si); }
       case 'troops': return parseTroops(text);
@@ -327,6 +368,7 @@
     return { har: { log: { entries } }, entries: entries.length, broken };
   }
 
+  const SOLO = /^(cp|troops|reports|hero_attr|hero_inv)$/;   // דפים של כל החשבון – לא לפי הכפר שהיה פתוח
   function parseHar(har) {
     const entries = (har && har.log && har.log.entries) || [];
     const out = { type: 'har', pages: [], tiles: {}, symbols: [], errors: [] };
@@ -343,7 +385,7 @@
           const d = JSON.parse(body); for (const el of (d.elements || [])) for (const sy of (el.symbols || [])) out.symbols.push({ x: el.position.x, y: el.position.y, type: sy.type, params: sy.parameters || {}, text: clean(unent(sy.text || '')), seen: when });
         } else if (mime === 'text/html' && !/crossdomain/.test(url)) {
           const r = parse(body); if (!r || r.type === 'unknown' || r.type === 'html-unknown') continue;
-          r.url = url; r.seen = when; const key = r.type + '@' + (r.villageName || '');
+          r.url = url; r.seen = when; const key = r.type + '@' + (SOLO.test(r.type) ? '' : r.villageName || '');
           if (!latest[key] || latest[key].seen < when) latest[key] = r;
         }
       } catch (err) { out.errors.push(String(err).slice(0, 120)); }
@@ -357,7 +399,7 @@
     return out;
   }
 
-  const api = { detect, parse, parseAll, parseDorf1, parseDorf2, parseVillages, htmlToText, unent, parseHar, salvageHar, parseMapTile, parseHeroAttr, parseHeroInv, parseCp, parseTroops, parseReports, GID, HE, TRIBE, num, clean };
+  const api = { SOLO, pageCommon, parseTownHall, parseCpHtml, detect, parse, parseAll, parseDorf1, parseDorf2, parseVillages, htmlToText, unent, parseHar, salvageHar, parseMapTile, parseHeroAttr, parseHeroInv, parseCp, parseTroops, parseReports, GID, HE, TRIBE, num, clean };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.TImport = api;
 })(typeof window !== 'undefined' ? window : globalThis);
 
@@ -489,7 +531,18 @@ const TTData = (function () {
     const nv = (id, name) => ({ id, name: name || 'כפר', L: {}, FT: null, tribe: 'gauls', noCranny: false, role: 'feeder' });
     const ensure = (did, name, xy) => { did = String(did); if (!S.villages[did]) { S.villages[did] = nv(did, name); S.order.push(did); } else if (name) S.villages[did].name = name; if (xy && xy.x != null) { S.villages[did].x = xy.x; S.villages[did].y = xy.y; } return S.villages[did]; };
     const msg = []; let cpInfo = null;
+    // חגיגה לכל כפר: celEnd = מתי נגמרת (שניות epoch, 0 = לא רצה), celSeen = מתי ראינו
+    const ep = r => r.serverEpoch || (r.seen ? r.seen / 1000 : Date.now() / 1000); const nCel = new Set();
+    const setCel = (V, r, left, kind) => { const t = ep(r); if (V.celSeen && V.celSeen > t) return; V.celSeen = t; V.celEnd = left > 0 ? Math.round(t + left * 3600) : 0; if (kind) V.celKind = kind; else if (!left) delete V.celKind; if (left > 0) nCel.add(V); };
     for (const r of pages) {
+      if (r.vlist && r.vlist.length) {   // מה שיש בכל דף: כפרים, מלאי, ייצור, נק"ת, שעון
+        for (const v of r.vlist) ensure(v.did, v.name, v);
+        const A = r.activeDid != null && S.villages[String(r.activeDid)]; if (A && r.stock && !((A.at || 0) > ep(r))) { A.stock = r.stock; if (r.cap) A.cap = r.cap; if (r.prod) A.prod = r.prod; if (r.freeCrop != null) A.freeCrop = r.freeCrop; A.at = ep(r); }
+      }
+      if (typeof r.utcOffsetH === 'number' && isFinite(r.utcOffsetH)) { S.account = S.account || {}; S.account.utcOff = r.utcOffsetH; }
+      if (r.cpPct != null && r.villageSlots) { S.account = S.account || {}; if (!((S.account.cpAt || 0) > ep(r))) Object.assign(S.account, { cpPct: r.cpPct, owned: r.villagesOwned, slots: r.villageSlots, cpAt: ep(r) }); }
+      if (r.type === 'page') continue;
+      if (r.type === 'townhall') { const V = r.activeDid != null && S.villages[String(r.activeDid)]; if (V) { V.L = V.L || {}; if (r.level) V.L.town_hall = r.level; const o = (r.running || [])[0]; setCel(V, r, r.celebrationLeftH || 0, o && o.kind); msg.push(`${V.name}: עירייה ${r.level || ''}`); } continue; }
       if (r.type === 'cp' && r.villages && r.villages.length) { cpInfo = r; continue; }
       if (r.type === 'hero_attr' && r.fighting > 0) { S.account = S.account || {}; S.account.hero = { fighting: r.fighting, level: r.level, at: Date.now() }; msg.push(`גיבור: כוח ${r.fighting}`); continue; }
       if (r.type !== 'dorf1' && r.type !== 'dorf2') continue;
@@ -514,17 +567,17 @@ const TTData = (function () {
       if (r.type === 'dorf1' && r.fields && r.fields.length === 18) { V.FT = r.fields.map(f => f.t); r.fields.forEach((f, i) => { V.L['f' + i] = f.l; }); msg.push(`${V.name}: שדות${r.troops ? ' + כוחות' : ''}`); }
     }
     if (cpInfo) {
-      S.account = Object.assign(S.account || {}, { cpTotal: cpInfo.totalCpPerDay, nextSlot: cpInfo.nextSlot || null, owned: cpInfo.villagesOwned, slots: cpInfo.villageSlots, at: cpInfo.serverEpoch || Date.now() / 1000 });
-      for (const row of cpInfo.villages) { const v = Object.values(S.villages).find(x => x.name === row.name); if (v) v.cpGame = row.cpPerDay; }
-      msg.push(`תרבות ${cpInfo.totalCpPerDay} ליום`);
+      S.account = Object.assign(S.account || {}, { cpTotal: cpInfo.totalCpPerDay, nextSlot: cpInfo.nextSlot || null, owned: cpInfo.villagesOwned, slots: cpInfo.villageSlots, at: ep(cpInfo) });
+      for (const row of cpInfo.villages) { const v = (row.did && S.villages[row.did]) || Object.values(S.villages).find(x => x.name === row.name); if (!v) continue; v.cpGame = row.cpPerDay; if (row.th) { v.L = v.L || {}; v.L.town_hall = row.th; } setCel(v, cpInfo, row.celebrationLeftH || 0, null); }
+      msg.push(`תרבות ${cpInfo.totalCpPerDay} ליום${nCel.size ? ` · 🎉 ${nCel.size === 1 ? 'חגיגה אחת רצה' : nCel.size + ' חגיגות רצות'}` : ''}`);
     }
     if (!S.cur || !S.villages[S.cur]) S.cur = S.order[0] || null;
     try { localStorage.setItem(CPKEY, JSON.stringify(S)); touch(CPKEY); } catch (e) {}
     try {   // לדפים עם מצב משלהם (תחילת משחק): הדף האחרון מכל סוג לכל כפר, גם אם הגיעו בייבואים שונים (התוסף שולח בכל פעם רק את החדש)
-      const now = Date.now(), pk = p => p.type + '@' + (p.activeDid ?? p.villageName ?? ''), keep = {}; let old = null; try { old = JSON.parse(localStorage.getItem(LASTKEY) || 'null'); } catch (e) {}
+      const now = Date.now(), pk = p => p.type + '@' + (TImport.SOLO.test(p.type) ? '' : p.activeDid ?? p.villageName ?? ''), keep = {}; let old = null; try { old = JSON.parse(localStorage.getItem(LASTKEY) || 'null'); } catch (e) {}
       for (const p of (old && old.pages) || []) keep[pk(p)] = Object.assign({ imp: old.at }, p);
       for (const p of pages) { const o = keep[pk(p)]; if (o && o.seen && p.seen && o.seen >= p.seen) continue; keep[pk(p)] = Object.assign({}, p, { imp: now }); }
-      localStorage.setItem(LASTKEY, JSON.stringify({ at: now, pages: Object.values(keep) }));
+      localStorage.setItem(LASTKEY, JSON.stringify({ at: now, pages: Object.values(keep).sort((a, b) => (a.seen || 0) - (b.seen || 0)) }));
     } catch (e) {}
     return msg;
   }

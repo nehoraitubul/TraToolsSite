@@ -154,8 +154,9 @@ function renderInputs() {
   $('thSrc').className = 'src' + (th.man ? ' man' : '');
   const p = prodInfo();
   $('prod').innerHTML = RES.map((r, i) => `<label class="f">${RIC[i]} ${r}${i === 3 ? ' (מאזן)' : ''}<input type="number" data-i="${i}" value="${T.prod[i] != null ? T.prod[i] : ''}" placeholder="${p.imp[i] != null ? p.imp[i] : '?'}"><span class="src${T.prod[i] != null ? ' man' : ''}">${T.prod[i] != null ? 'ידני' + (p.imp[i] != null ? ` (בייבוא ${nf(p.imp[i])})` : '') : p.imp[i] != null ? 'מהייבוא' : 'חסר'}</span></label>`).join('');
-  const v = V(); const when = v && v.seen && v.seen.d1 ? new Date(v.seen.d1).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
+  const v = V(); const wT = v && v.prod ? Math.max((v.seen && v.seen.d1) || 0, (v.at || 0) * 1000) : 0; const when = wT ? new Date(wT).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : null;
   $('prodSrc').innerHTML = (when ? `הייצור מהייבוא של ${when}. ` : 'אין ייצור מהייבוא לכפר הזה – צריך את המסך הראשי (שדות) של הכפר בקובץ, או להקליד. ') + 'שדה ריק = מהייבוא.' + (v && v.prod ? `<br><span class="src">יבול = "מאזן יבול" בסקירת הייצור במשחק (לשונית מאזן)${v.freeCrop != null ? ` · "יבול פנוי" (בלי בונוס וחיילים) ${nf(v.freeCrop)} – לא בשימוש` : ''}</span>` : '');
+  if (v && v.celSeen) { const off = S.account && typeof S.account.utcOff === 'number' ? S.account.utcOff : 0, d = new Date((v.celEnd + off * 3600) * 1000), p2 = n => String(n).padStart(2, '0'); $('prodSrc').innerHTML += v.celEnd > Date.now() / 1000 ? `<br>🎉 חגיגה רצה עד <b>${p2(d.getUTCDate())}.${p2(d.getUTCMonth() + 1)} ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}</b> (שעון שרת).` : '<br>🎉 העירייה פנויה לחגיגה (לפי הייבוא).'; }
   $('early').value = T.early; $('extra').value = T.extra;
   // סוחרים
   $('dest').innerHTML = '<option value="">— לא נבחר —</option>' + VS.filter(x => x.id !== T.vid).map(x => `<option value="${esc(x.id)}"${x.id === T.dest ? ' selected' : ''}>${esc(x.name)}</option>`).join('');

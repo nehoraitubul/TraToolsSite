@@ -132,7 +132,7 @@ details > summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
       <label class="f">שבט<select id="tribe"><option value="gauls">גאלים</option><option value="teutons">טאוטונים</option><option value="romans">רומאים</option><option value="egyptians">מצרים</option><option value="huns">הונים</option></select></label>
       <label class="f">תאריך פתיחת השרת<input type="date" id="startDate"></label>
       <label class="f">שעת הפתיחה (שעון השרת)<input type="time" id="startTime" value="17:00"></label>
-      <label class="f">אזור זמן של השרת (UTC±)<input type="number" id="utcOff" step="0.5" value="1"></label>
+      <label class="f">אזור זמן של השרת (UTC±)<input type="number" id="utcOff" step="0.5" value="0"></label>
       <label class="f">סוג כפר (בלי ייבוא)<select id="vtype"><option value="4,4,4,6">4-4-4-6</option><option value="3,4,5,6">3-4-5-6</option><option value="4,5,3,6">4-5-3-6</option><option value="5,4,3,6">5-4-3-6</option><option value="3,5,4,6">3-5-4-6</option><option value="4,3,5,6">4-3-5-6</option><option value="1,1,1,15">15 יבול</option><option value="3,3,3,9">9 יבול</option></select></label>
     </div>
     <div class="row2" style="margin-top:10px">
@@ -192,7 +192,7 @@ details > summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 
   </section>
 
-  <p class="note" style="margin-top:24px">גרסה 2026-12-23</p>
+  <p class="note" style="margin-top:24px">גרסה 2026-12-24</p>
 </div>
 
 <script src="config.js"></script>
@@ -1444,7 +1444,7 @@ function CULT(db, WALL_KEY) {
     const it = (opt && opt.iters) || 8000, sd = (opt && opt.seed) || 1, F = Object.keys(families(P)); let out = {}; F.forEach((k, i) => { out[k] = job(P, k, it, sd * 100 + i, []); });
     const tails = F.map(k => out[k].tail); F.forEach((k, i) => { const r = job(P, k, it, sd * 100 + 50 + i, tails); if (r.v < out[k].v) out[k] = r; }); return finish(P, out);
   }
-  const model = P => { const s = init(prep(P)); return { inc: s.inc, free: s.free, cpv: s.cpv, pop: s.pop }; };
+  const model = P => { const s = init(prep(P)); return { pool: s.pool, inc: s.inc, free: s.free, cpv: s.cpv, pop: s.pop }; };
   return { prep, init, run, search, compare, greedyOrder, families, job, finish, model };
 }
 </script>
@@ -1471,64 +1471,77 @@ function freshState(tribe, counts) {
   return { tribe, fields, b: { main_building: 1 }, crannies: [], stock: 3000, bag: 0, cp: 500, hero: { level: 0, xp: 0, pointsRes: 4 }, troops: 0, settlers: 0, thFreeH: 0, resBusyH: 0, celebrationsHeld: 0, raid: { fill: null, lootPerHour: 0 }, asOf: null, villagesOwned: 1, startEpoch: S?.startEpoch ?? null, utcOff: S?.utcOff ?? 1 };
 }
 function serverStartEpoch() {
-  const d = $('startDate').value, t = $('startTime').value || '17:00', off = parseFloat($('utcOff').value || '1');
+  const d = $('startDate').value, t = $('startTime').value || '17:00', off = parseFloat($('utcOff').value || '0');
   if (!d) return null;
   return Date.parse(`${d}T${t}:00Z`) / 1000 - off * 3600;   // server local time -> epoch
 }
 function fmtServer(epoch) {
   if (!epoch) return '—';
-  const off = parseFloat($('utcOff').value || '1');
+  const off = parseFloat($('utcOff').value || '0');
   const d = new Date((epoch + off * 3600) * 1000);
   const p = n => String(n).padStart(2, '0');
   return `${p(d.getUTCDate())}.${p(d.getUTCMonth() + 1)} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
 }
 
 // ------------------------------------------------------------------ import
+// כל נתון נכון לרגע שהדף שלו נפתח במשחק (לא לרגע הייבוא). בסוף מגלגלים הכל לאותו רגע
+const pageT = r => r.serverEpoch || (r.seen ? r.seen / 1000 : Date.now() / 1000);
+const cpFromPct = r => { const T = DB.rules.culture.threshold_to_own_n_villages, a = r.villageSlots > 1 ? T[String(r.villageSlots)] : 0, b = T[String(r.villageSlots + 1)]; return b == null || a == null ? null : a + r.cpPct * (b - a); };
+function rollTo(t) {   // מתקדמים בזמן: מלאי ונק"ת גדלים, טיימרים קטנים. מניח שלא הוצאת כלום בינתיים
+  if (!S || !S.live || !S.asOf || !(t > S.asOf + 1)) return; const dt = (t - S.asOf) / 3600, m = CX.model(cuP());
+  S.stock = Math.max(0, Math.min(Math.max(m.pool, S.stock), S.stock + m.inc * dt)); S.cp += m.cpv * dt / 24; S.thFreeH = Math.max(0, (S.thFreeH || 0) - dt); S.resBusyH = Math.max(0, (S.resBusyH || 0) - dt); S.asOf = t;
+}
 function applyImport(results) {
-  const chips = [];
+  const chips = []; results = results.slice().sort((a, b) => (a.seen || 0) - (b.seen || 0));
   if (!S) S = freshState($('tribe').value, $('vtype').value.split(',').map(Number));
-  S.startEpoch = serverStartEpoch() ?? S.startEpoch; S.utcOff = parseFloat($('utcOff').value || '1');
+  S.startEpoch = serverStartEpoch() ?? S.startEpoch; S.utcOff = parseFloat($('utcOff').value || '0');
   // כמה כפרים בקובץ: עובדים על כפר אחד (הנוכחי, או הראשון ברשימה)
   const dn = [...new Set(results.filter(r => (r.type === 'dorf1' || r.type === 'dorf2') && r.villageName).map(r => r.villageName))];
-  if (dn.length > 1) { const first = dn.includes(S.villageName) ? S.villageName : ((results.find(r => r.villages && r.villages.length) || { villages: [] }).villages.map(v => v.name).find(n => dn.includes(n)) || dn[0]); results = results.filter(r => !((r.type === 'dorf1' || r.type === 'dorf2') && r.villageName && r.villageName !== first)); }
-  S.got = S.got || {}; let cpAsOf = null;
-  let asOf = null, clock = null;
+  const oldOff = S.utcOff ?? 0; let end = { th: S.thFreeH > 0 && S.asOf ? S.asOf + S.thFreeH * 3600 : 0, res: S.resBusyH > 0 && S.asOf ? S.asOf + S.resBusyH * 3600 : 0 }, stockT = S.asOf, cpT = S.asOf, srcT = 0, d2New = false, cpNew = false;
+  if (dn.length > 1) { const first = dn.includes(S.villageName) ? S.villageName : ((results.find(r => r.villages && r.villages.length) || { villages: [] }).villages.map(v => v.name).find(n => dn.includes(n)) || dn[0]); S.villageName = first; }
+  { const nm = dn.length === 1 ? dn[0] : S.villageName, solo = TImport.SOLO; if (nm) results = results.map(r => r.villageName && r.villageName !== nm ? (solo.test(r.type) ? Object.assign({}, r, { stock: null, prod: null }) : null) : r).filter(Boolean); }
+  S.got = S.got || {};
   for (const r of results) if ((r.type === 'dorf1' || r.type === 'dorf2') && r.villageName) S.villageName = r.villageName;
   for (const r of results) {
-    if (r.serverEpoch) asOf = r.serverEpoch;
-    if (r.serverClock) clock = r.serverClock;
+    const T = pageT(r); srcT = Math.max(srcT, T);
     if (r.utcOffsetH != null) { $('utcOff').value = r.utcOffsetH; S.utcOff = r.utcOffsetH; }
+    if (r.stock) { S.stock = r.stock.reduce((a, b) => a + b, 0); S.stockBy = r.stock; stockT = T; }
+    if (r.prod && r.prod.every(x => x != null)) S.gameProd = { sum: r.prod.reduce((a, b) => a + b, 0), free: r.freeCrop ?? null };
+    if (r.villagesOwned) S.villagesOwned = r.villagesOwned;
+    if (r.cpPct != null && r.villageSlots) { const c = cpFromPct(r); if (c != null) { S.cp = c; cpT = T; S.got.cp = Date.now(); } }
     if (r.type === 'dorf1') {
-      if (r.prod && r.prod.every(x => x != null)) S.gameProd = { sum: r.prod.reduce((a, b) => a + b, 0), free: r.freeCrop ?? null }; S.got.d1 = Date.now();
+      S.got.d1 = Date.now();
       if (r.fields.length === 18) { S.fields = r.fields.map(f => ({ t: f.t, l: f.l })); chips.push(`מסך ראשי: 18 שדות`); } else chips.push(`<span class="w">מסך ראשי: נמצאו ${r.fields.length} שדות</span>`);
-      if (r.stock) { S.stock = r.stock.reduce((a, b) => a + b, 0); S.stockBy = r.stock; chips.push(`משאבים ${nf(S.stock)}`); }
       if (r.tribe && TRIBE_HE[r.tribe]) { S.tribe = r.tribe; $('tribe').value = r.tribe; }
-      applyQueue(r.queue, chips);
+      end.res = applyQueue(r.queue, chips, T);
     } else if (r.type === 'dorf2') {
-      S.b = Object.assign({ main_building: 1 }, r.buildings); S.crannies = r.crannies.slice(); S.got.d2 = Date.now();
+      S.b = Object.assign({ main_building: 1 }, r.buildings); S.crannies = r.crannies.slice(); S.got.d2 = Date.now(); S.d2T = T; d2New = true;
       chips.push(`מבנים: ${Object.keys(r.buildings).length}${r.crannies.length ? ` + ${r.crannies.length} נקיקים` : ''}`);
-      if (r.stock) { S.stock = r.stock.reduce((a, b) => a + b, 0); S.stockBy = r.stock; }
       if (r.tribe && TRIBE_HE[r.tribe]) { S.tribe = r.tribe; $('tribe').value = r.tribe; }
-      applyQueue(r.queue, chips);
+      end.res = applyQueue(r.queue, chips, T);
     } else if (r.type === 'hero_attr') {
       S.hero = { level: r.level ?? S.hero.level, xp: r.xp ?? S.hero.xp, pointsRes: r.pointsRes ?? S.hero.pointsRes }; S.got.hero = Date.now();
       chips.push(`גיבור רמה ${S.hero.level}, ${S.hero.pointsRes} נק' במשאבים`);
     } else if (r.type === 'hero_inv') {
       if (r.bag) { S.got.bag = Date.now(); S.bag = r.bag.reduce((a, b) => a + b, 0); chips.push(`תיק הגיבור ${nf(S.bag)}`); }
+    } else if (r.type === 'townhall') {
+      if (r.level) S.b.town_hall = r.level; const o = r.running[0]; end.th = r.celebrationLeftH > 0 ? T + r.celebrationLeftH * 3600 : 0; if (o) S.celebrationsHeld = 1; S.celKind = o ? o.kind : null;
+      const sm = r.offers.find(x => x.kind === 'small'); if (sm && sm.cp > 0 && sm.cp < 500) { S.cpvImported = sm.cp; S.cpvT = T; cpNew = true; }
+      chips.push(`עירייה ${r.level}`);
     } else if (r.type === 'cp') {
       S.villagesOwned = r.villagesOwned || S.villagesOwned || 1;
       const thr = DB.rules.culture.threshold_to_own_n_villages[String(S.villagesOwned + 1)];
       const v = pickVillage(r.villages, S.villageName);
-      if (v) { S.cpvImported = v.cpPerDay; S.thFreeH = v.celebrationLeftH || 0; }
-      if (r.nextSlot && r.totalCpPerDay) {
-        const off = parseFloat($('utcOff').value || '1');
+      if (v) { S.cpvImported = v.cpPerDay; S.cpvT = T; cpNew = true; end.th = v.celebrationLeftH > 0 ? T + v.celebrationLeftH * 3600 : 0; if (v.celebrationLeftH > 0) S.celebrationsHeld = 1; if (v.th) S.b.town_hall = v.th; }
+      if (r.cpPct != null) { /* כבר נקרא במדויק מפס הנק"ת */ }
+      else if (r.nextSlot && r.totalCpPerDay) {
+        const off = parseFloat($('utcOff').value || '0');
         const slotEpoch = Date.UTC(r.nextSlot.y, r.nextSlot.m - 1, r.nextSlot.d, r.nextSlot.hh, r.nextSlot.mm) / 1000 - off * 3600;
-        const ref = asOf || (S.asOf) || Date.now() / 1000;
+        const ref = T;
         const hours = Math.max(0, (slotEpoch - ref) / 3600);
-        S.cp = Math.round(thr - r.totalCpPerDay * hours / 24); S.got.cp = Date.now(); cpAsOf = r.serverEpoch || null;
+        S.cp = Math.round(thr - r.totalCpPerDay * hours / 24); S.got.cp = Date.now(); cpT = T;
         chips.push(`נק"ת ≈ ${nf(S.cp)} (מתוך ${nf(thr)}, לפי "המשבצת הבאה")`);
       } else if (r.villageSlots > r.villagesOwned) { S.cp = thr; S.got.cp = Date.now(); chips.push(`נק"ת: יש משבצת פנויה`); }
-      if (S.thFreeH > 0) chips.push(`חגיגה רצה, עוד ${dur(S.thFreeH)}`);
     } else if (r.type === 'troops') {
       const v = pickVillage(r.villages, S.villageName);
       if (v) { S.troops = v.counts[0] || 0; const si = r.unitNames.indexOf('מתיישב'); if (si >= 0) S.settlers = Math.min(3, v.counts[si] || 0); chips.push(`חיילים: ${S.troops} ${r.unitNames[0]}${S.settlers ? `, ${S.settlers} מתיישבים` : ''}`); }
@@ -1538,25 +1551,32 @@ function applyImport(results) {
       if (v) { S.raid = { fill: v.fill, lootPerHour: Math.round(v.lootPerHour24) }; chips.push(`דוחות: ${r.raids.length}, חוזרים ${Math.round((v.fill || 0) * 100)}% מלאים, ${nf(v.lootPerHour24)}/שעה ב-24 השעות האחרונות`); }
     }
   }
-  if (asOf) S.asOf = asOf; else if (clock && S.startEpoch) { /* clock only: keep previous asOf */ S.asOf = S.asOf || Date.now() / 1000; } else S.asOf = Date.now() / 1000;
-  if (cpAsOf && S.cpvImported && S.asOf > cpAsOf) S.cp = Math.round(S.cp + S.cpvImported * (S.asOf - cpAsOf) / 86400);
-  calibrate(results.some(r => r.type === 'dorf1' || r.type === 'dorf2'), results.some(r => r.type === 'cp'));
+  // שעון השרת התגלה אחרת ממה שהונח → שעת הפתיחה שהוקלדה היא בשעון השרת, אז היא זזה איתו
+  if (serverStartEpoch() != null) S.startEpoch = serverStartEpoch(); else if (S.startEpoch && S.utcOff !== oldOff) S.startEpoch += (oldOff - S.utcOff) * 3600;
+  const asOf = Math.max(srcT, S.asOf && S.live ? S.asOf : 0); calibrate(d2New, cpNew);
+  const m = CX.model(cuP()), h = t => Math.max(0, asOf - (t || asOf)) / 3600;
+  S.stock = Math.max(0, Math.min(Math.max(m.pool, S.stock), S.stock + m.inc * h(stockT))); S.cp += m.cpv * h(cpT) / 24;
+  S.thFreeH = Math.max(0, (end.th - asOf) / 3600); S.resBusyH = Math.max(0, (end.res - asOf) / 3600); S.asOf = asOf; S.srcAt = srcT; S.live = true;
+  chips.push(`משאבים ${nf(S.stock)}`, `נק"ת ${nf(S.cp)}`); if (S.thFreeH > 0) chips.push(`🎉 חגיגה עד ${fmtServer(end.th)}`);
   save(); return chips;
 }
 // כיול: המשחק מציג ייצור, יבול פנוי ונק"ת ליום אמיתיים. ההפרש מהמודל (נאות, נקודות גיבור, מבנים שלא במודל) נשמר ומתווסף לחישוב
-function calibrate(prod, cp) {
+function calibrate(d2New, cpNew) {
   if (!S.got || !S.got.d2) return; const m = CX.model(cuP(true)); S.adj = S.adj || {};
-  if (prod && S.got.d1 && S.gameProd) { S.adj.prod = S.gameProd.sum - m.inc; S.adj.crop = S.gameProd.free != null ? S.gameProd.free - m.free : 0; }
-  if (cp && S.cpvImported) S.adj.cp = S.cpvImported - m.cpv;
+  if (S.got.d1 && S.gameProd) { S.adj.prod = S.gameProd.sum - m.inc; S.adj.crop = S.gameProd.free != null ? S.gameProd.free - m.free : 0; }
+  if (!d2New && !cpNew) return; const near = Math.abs((S.cpvT || 0) - (S.d2T || 0)) < 1800;   // הנק"ת ליום ורשימת המבנים מאותו זמן → כיול אמיתי
+  if (S.cpvImported && (near || cpNew)) { S.adj.cp = S.cpvImported - m.cpv; S.adj.cpTmp = !near; } else if (d2New && S.adj.cpTmp) { S.adj.cp = 0; S.adj.cpTmp = false; }
 }
-function applyQueue(q, chips) {
+function applyQueue(q, chips, T) {   // מחזיר מתי נגמרת בניית המגורים (0 = לא בבנייה)
+  let resEnd = 0;
   for (const it of (q || [])) {
     if (!it.key) continue;
-    if (it.key === 'residence' || it.key === 'palace') { S.b.residence = Math.max(0, (it.level || 1) - 1); S.resBusyH = (it.secondsLeft || 0) / 3600; chips.push(`מגורים ${it.level} בבנייה, עוד ${dur(S.resBusyH)}`); }
+    if (it.key === 'residence' || it.key === 'palace') { if (it.level) S.b[it.key] = it.level; resEnd = Math.max(resEnd, T + (it.secondsLeft || 0)); chips.push(`מגורים ${it.level} בבנייה עד ${fmtServer(resEnd)}`); }   // הרמה כבר שולמה: נספרת, והמתיישבים מחכים שתיגמר
     else if (['woodcutter', 'claypit', 'ironmine', 'cropland'].includes(it.key)) { /* fields: already counted at current level; finishing with gold is assumed */ }
     else if (it.key === 'cranny') { /* ambiguous which cranny: ignore */ }
     else if (it.level) { S.b[it.key] = Math.max(S.b[it.key] || 0, it.level); chips.push(`${NAMES[it.key]} ${it.level} בתור → נספר כבנוי`); }
   }
+  return resEnd;
 }
 
 // ------------------------------------------------------------------ state view / edit
@@ -1629,7 +1649,7 @@ function applyEdit() {
   S.hero.level = +$('edHl').value || 0; S.hero.pointsRes = +$('edHp').value || 0; S.hero.xp = Math.max(S.hero.xp || 0, 25 * S.hero.level * (S.hero.level + 1));
   S.troops = +$('edTr').value || 0; S.settlers = +$('edSe').value || 0; S.thFreeH = +$('edTh').value || 0; S.resBusyH = +$('edRb').value || 0;
   S.raid = { lootPerHour: +$('edLoot').value || 0, fill: Math.max(0, Math.min(100, +$('edFill').value || 0)) / 100 };
-  S.asOf = Date.now() / 1000; S.got = Object.assign(S.got || {}, { cp: Date.now(), d1: S.got?.d1 || Date.now(), d2: S.got?.d2 || Date.now() });
+  S.asOf = Date.now() / 1000; S.live = true; S.srcAt = S.asOf; S.got = Object.assign(S.got || {}, { cp: Date.now(), d1: S.got?.d1 || Date.now(), d2: S.got?.d2 || Date.now() });
   save(); renderState();
 }
 
@@ -1652,8 +1672,9 @@ function makeWorker() {
   return new Worker(URL.createObjectURL(blob));
 }
 function compute() {
+  if (S && S.live) { rollTo(Date.now() / 1000); save(); renderState(); }
   if (!S) { $('computeMsg').textContent = 'אין עדיין מצב: ייבא קובץ מהמשחק (📂 למעלה) או לחץ "שרת חדש" בהגדרות.'; $('setupCard').open = true; return; }
-  S.startEpoch = serverStartEpoch() ?? S.startEpoch; S.utcOff = parseFloat($('utcOff').value || '1'); save();
+  S.startEpoch = serverStartEpoch() ?? S.startEpoch; S.utcOff = parseFloat($('utcOff').value || '0'); save();
   if (worker) worker.terminate();
   worker = makeWorker();
   $('btnCompute').disabled = true; $('progress').classList.remove('hidden'); $('progress').firstElementChild.style.width = '2%';
@@ -1775,17 +1796,18 @@ function renderCuForm() {
   const m = CX.model(cuP()), g = S.got || {}, L = (k, label, val, o = {}) => `<label class="${o.miss ? 'miss' : ''}">${label}<input type="number" data-cu="${k}" value="${val}" min="0" ${o.step ? `step="${o.step}"` : ''} ${o.max ? `max="${o.max}"` : ''}></label>`;
   F.innerHTML = L('cp', 'נק"ת עכשיו', Math.round(S.cp), { miss: !g.cp }) + L('cpv', 'נק"ת ליום', Math.round(m.cpv)) + L('stock', 'משאבים במחסן (הכל)', Math.round(S.stock)) + L('bag', 'משאבים בתיק הגיבור', Math.round(S.bag))
     + L('inc', 'ייצור לשעה (הכל ביחד)', Math.round(m.inc - (S.raid?.lootPerHour || 0))) + L('loot', 'לוט לשעה (ממוצע)', Math.round(S.raid?.lootPerHour || 0)) + L('free', 'יבול פנוי', Math.round(m.free)) + L('th', 'עירייה (רמה)', S.b.town_hall || 0, { max: 20 })
-    + L('thh', 'חגיגה רצה, עוד (שעות)', (S.thFreeH || 0).toFixed(1), { step: '0.1' }) + L('res', 'מגורים (רמה)', S.b.residence || 0, { max: 20 }) + L('set', 'מתיישבים מוכנים', S.settlers || 0, { max: 3 })
+    + `<label>חגיגה רצה, עוד (שעות:דקות)<input type="text" dir="ltr" inputmode="numeric" data-cu="thh" value="${Math.floor((S.thFreeH || 0) + 1 / 120)}:${String(Math.round((S.thFreeH || 0) * 60) % 60).padStart(2, '0')}"></label>` + L('res', 'מגורים (רמה)', S.b.residence || 0, { max: 20 }) + L('set', 'מתיישבים מוכנים', S.settlers || 0, { max: 3 })
     + `<label class="chk"><input type="checkbox" data-cu="held"${S.celebrationsHeld || S.thFreeH > 0 ? ' checked' : ''}> כבר חגגתי פעם</label>`;
-  const age = S.asOf ? (Date.now() / 1000 - S.asOf) / 3600 : null, ch = [];
-  if (S.asOf) ch.push(`<span class="chip${age > 2 ? ' w' : ''}">נכון ל-${fmtServer(S.asOf)} (שעון שרת)${age > 2 ? ` · לפני ${dur(age)}, כדאי לייבא שוב` : ''}</span>`);
+  const src = S.srcAt || S.asOf, age = src ? (Date.now() / 1000 - src) / 3600 : null, ch = [];
+  if (S.live) ch.push(`<span class="chip${age > 2 ? ' w' : ''}">נתוני המשחק מ-${fmtServer(src)} (שעון שרת)${age > 0.1 ? `, לפני ${dur(age)} · המספרים מחושבים לעכשיו` : ''}${age > 2 ? ' · אם בנית מאז, ייבא שוב' : ''}</span>`); else if (S.asOf) ch.push(`<span class="chip">נכון ל-${fmtServer(S.asOf)} (שעון שרת)</span>`);
+  if (S.thFreeH > 0) ch.push(`<span class="chip c">🎉 חגיגה${S.celKind === 'great' ? ' גדולה' : ''} עד ${fmtServer(S.asOf + S.thFreeH * 3600)}</span>`); else if (S.b.town_hall) ch.push('<span class="chip c">העירייה פנויה לחגיגה</span>');
   if (!g.d1) ch.push('<span class="chip w">חסר: מסך השדות</span>'); if (!g.d2) ch.push('<span class="chip w">חסר: מסך הכפר (מבנים)</span>');
   if (!g.cp) ch.push('<span class="chip w">נק"ת לא נקלטו – הקלד</span>'); if (!g.bag) ch.push('<span class="chip">תיק הגיבור לא נקלט – בדוק</span>');
   if ((S.villagesOwned || 1) > 1) ch.push('<span class="chip w">יש כבר יותר מכפר אחד – החישוב מיועד לכפר השני</span>');
   $('cuSrc').innerHTML = ch.join('');
 }
 $('cuForm').addEventListener('change', e => {
-  const k = e.target.dataset.cu; if (!k || !S) return; const v = Math.max(0, +e.target.value || 0); S.adj = S.adj || {}; S.got = S.got || {}; const m = CX.model(cuP());
+  const k = e.target.dataset.cu; if (!k || !S) return; const hm = String(e.target.value).match(/^\s*(\d+):(\d{1,2})\s*$/), v = hm ? +hm[1] + hm[2] / 60 : Math.max(0, +e.target.value || 0); rollTo(Date.now() / 1000); S.asOf = Math.max(S.asOf || 0, Date.now() / 1000); S.live = true; S.adj = S.adj || {}; S.got = S.got || {}; const m = CX.model(cuP());
   if (k === 'cp') { S.cp = v; S.got.cp = Date.now(); } else if (k === 'cpv') S.adj.cp = (S.adj.cp || 0) + v - m.cpv; else if (k === 'stock') S.stock = v; else if (k === 'bag') { S.bag = v; S.got.bag = Date.now(); }
   else if (k === 'inc') { const up = S.adj.prod == null ? (S.troops || 0) : 0; S.adj.prod = (S.adj.prod || 0) + v - (m.inc + up - (S.raid?.lootPerHour || 0)); } else if (k === 'loot') S.raid = Object.assign({ fill: null }, S.raid, { lootPerHour: v }); else if (k === 'free') S.adj.crop = (S.adj.crop || 0) + v - m.free;
   else if (k === 'th') { if (v) S.b.town_hall = Math.min(20, v); else delete S.b.town_hall; } else if (k === 'res') { if (v) S.b.residence = Math.min(20, v); else delete S.b.residence; }
@@ -1803,6 +1825,7 @@ function cuBatch(jobs, onOne) {   // מחלק את העבודות בין ה-work
   return new Promise((ok, bad) => { const out = []; let next = 0, left = jobs.length; if (!left) return ok(out); cuPool.forEach(w => { const go = () => { if (next >= jobs.length) return; const id = next++; w.postMessage(Object.assign({ id }, jobs[id])); }; w.onmessage = e => { out[e.data.id] = e.data.r; onOne(); if (!--left) ok(out); else go(); }; w.onerror = e => bad(new Error(e.message)); go(); }); });
 }
 async function cuCompute() {
+  if (S && S.live) { rollTo(Date.now() / 1000); save(); renderState(); }
   if (!S) { $('cuMsg').textContent = 'אין עדיין נתונים: ייבא קובץ מהמשחק (📂 למעלה) או לחץ "שרת חדש" בהגדרות.'; $('setupCard').open = true; return; }
   const my = ++cuRun, P = cuP(), m = CX.model(P); if (P.cp >= P.need && P.settlers >= 3) { $('cuOut').innerHTML = '<div class="verd"><div class="big">הכל מוכן – שלח את המתיישבים.</div></div>'; return; }
   if (m.inc <= 0) { $('cuMsg').textContent = 'הייצור לשעה יוצא 0 או שלילי – בדוק את השדות למעלה.'; return; }
@@ -1879,19 +1902,21 @@ $('btnNewServer').addEventListener('click', () => {
   if (S && !$('btnNewServer').dataset.confirm) { $('btnNewServer').dataset.confirm = '1'; $('btnNewServer').textContent = 'בטוח? לחץ שוב לאיפוס'; setTimeout(() => { delete $('btnNewServer').dataset.confirm; $('btnNewServer').textContent = 'שרת חדש: התחל מאפס'; }, 3000); return; }
   delete $('btnNewServer').dataset.confirm; $('btnNewServer').textContent = 'שרת חדש: התחל מאפס';
   S = freshState($('tribe').value, $('vtype').value.split(',').map(Number));
-  S.startEpoch = serverStartEpoch(); S.utcOff = parseFloat($('utcOff').value || '1'); S.asOf = S.startEpoch || Date.now() / 1000;
-  S.got = {}; S.adj = null; save(); renderState(); $('result').classList.add('hidden'); $('cuOut').innerHTML = '';
+  S.startEpoch = serverStartEpoch(); S.utcOff = parseFloat($('utcOff').value || '0'); S.asOf = S.startEpoch || Date.now() / 1000;
+  S.got = {}; S.adj = null; S.live = false; S.srcAt = null; save(); renderState(); $('result').classList.add('hidden'); $('cuOut').innerHTML = '';
 });
-['startDate', 'startTime', 'utcOff', 'tribe'].forEach(id => $(id).addEventListener('change', () => { if (!S) S = freshState($('tribe').value, $('vtype').value.split(',').map(Number)); S.startEpoch = serverStartEpoch(); S.utcOff = parseFloat($('utcOff').value || '1'); S.tribe = $('tribe').value; save(); renderState(); }));
+['startDate', 'startTime', 'utcOff', 'tribe'].forEach(id => $(id).addEventListener('change', () => { if (!S) S = freshState($('tribe').value, $('vtype').value.split(',').map(Number)); S.startEpoch = serverStartEpoch(); S.utcOff = parseFloat($('utcOff').value || '0'); S.tribe = $('tribe').value; save(); renderState(); }));
 $('btnApplyEdit').addEventListener('click', applyEdit);
 $('btnCompute').addEventListener('click', compute);
 load();
+function fillSetup() { if (!S) return; $('tribe').value = S.tribe; if (S.utcOff != null) $('utcOff').value = S.utcOff; if (S.startEpoch) { const d = new Date((S.startEpoch + (S.utcOff ?? 0) * 3600) * 1000); $('startDate').value = d.toISOString().slice(0, 10); $('startTime').value = d.toISOString().slice(11, 16); } }
+fillSetup();
 try { pullSitePages(); } catch (e) { console.error(e); }
 if (!S || !S.startEpoch) $('setupCard').open = !S;
-if (S) {
-  $('tribe').value = S.tribe; if (S.utcOff != null) $('utcOff').value = S.utcOff;
-  if (S.startEpoch) { const d = new Date((S.startEpoch + (S.utcOff || 1) * 3600) * 1000); $('startDate').value = d.toISOString().slice(0, 10); $('startTime').value = d.toISOString().slice(11, 16); }
-}
+fillSetup(); rollTo(Date.now() / 1000);
+// הדף נשאר פתוח: המספרים ממשיכים לזוז עם הזמן (לא בזמן הקלדה)
+const cuLive = () => { if (S && S.live && document.visibilityState === 'visible' && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName || '')) { rollTo(Date.now() / 1000); renderCuForm(); } };
+setInterval(cuLive, 60000); document.addEventListener('visibilitychange', cuLive);
 renderState();
 </script>
 </body>
