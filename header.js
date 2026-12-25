@@ -584,13 +584,15 @@ const TTData = (function () {
       V.seen = V.seen || {}; const sk = r.type === 'dorf1' ? 'd1' : 'd2';
       if (r.seen && V.seen[sk] && V.seen[sk] >= r.seen) continue;   // כבר יש את הדף הזה או חדש יותר
       if (r.seen) V.seen[sk] = r.seen;
+      const older = V.lvBy === 'hand' && (V.lvT || 0) > ep(r);   // לחצת "בניתי" אחרי שהדף הזה נשמר – הרמות שלך חדשות יותר
       V.L = V.L || {};
       if (r.troops) { V.troops = r.troops; if (r.seen) V.troopsSeen = r.seen; }
       if (r.stock) V.stock = r.stock; if (r.cap) V.cap = r.cap; if (r.prod) V.prod = r.prod; if (r.freeCrop != null) V.freeCrop = r.freeCrop; if (r.serverEpoch) V.at = r.serverEpoch;
       if (r.tribe) V.tribe = r.tribe;
       if (typeof r.utcOffsetH === 'number' && isFinite(r.utcOffsetH)) { S.account = S.account || {}; S.account.utcOff = r.utcOffsetH; }   // שעון השרת – לתזמון התקפות
-      if (r.type === 'dorf2' && r.buildings) { for (const k in r.buildings) V.L[k] = r.buildings[k]; V.L.crannies = (r.crannies || []).slice(); msg.push(`${V.name}: מבנים`); }
-      if (r.type === 'dorf1' && r.fields && r.fields.length === 18) { V.FT = r.fields.map(f => f.t); r.fields.forEach((f, i) => { V.L['f' + i] = f.l; }); msg.push(`${V.name}: שדות${r.troops ? ' + כוחות' : ''}`); }
+      if (!older && (r.type === 'dorf1' || r.type === 'dorf2')) { V.lvT = Math.max(V.lvBy === 'hand' ? 0 : V.lvT || 0, ep(r)); V.lvBy = 'game'; }
+      if (!older && r.type === 'dorf2' && r.buildings) { for (const k in r.buildings) V.L[k] = r.buildings[k]; V.L.crannies = (r.crannies || []).slice(); msg.push(`${V.name}: מבנים`); }
+      if (!older && r.type === 'dorf1' && r.fields && r.fields.length === 18) { V.FT = r.fields.map(f => f.t); r.fields.forEach((f, i) => { V.L['f' + i] = f.l; }); msg.push(`${V.name}: שדות${r.troops ? ' + כוחות' : ''}`); }
     }
     if (cpInfo) {
       S.account = Object.assign(S.account || {}, { cpTotal: cpInfo.totalCpPerDay, nextSlot: cpInfo.nextSlot || null, owned: cpInfo.villagesOwned, slots: cpInfo.villageSlots, at: ep(cpInfo) });
@@ -616,6 +618,29 @@ const TTData = (function () {
     return parts.join(' · ');
   }
   return { apply, applyPages, mergeTiles };
+})();
+
+// ---- הרמות של כל כפר נמצאות במקום אחד (tt-cp-v2). כל דף שמשנה רמות ("בניתי", עריכה) כותב לכאן, וכל דף אחר קורא מכאן
+window.TTVil = (() => {
+  const K = 'tt-cp-v2', NO = new Set(['crannies']), isF = k => /^f\d+$/.test(k);
+  const read = () => { try { const S = JSON.parse(localStorage.getItem(K) || 'null'); return S && S.villages ? S : null; } catch (e) { return null; } };
+  const find = (S, name) => { if (!S) return null; const a = Object.values(S.villages); return (name && a.find(v => v.name === name)) || (a.length === 1 ? a[0] : null); };
+  const types = V => V.FT && V.FT.length === 18 ? V.FT : [0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3];
+  function get(name) {   // {fields, b, crannies, lvT (מתי הרמות עודכנו, שניות), lvBy: hand/game, celEnd}
+    const V = find(read(), name); if (!V) return null; const L = V.L || {}, T = types(V), b = {}; for (const k in L) if (!NO.has(k) && !isF(k) && L[k] > 0) b[k] = L[k];
+    return { id: V.id, name: V.name, fields: T.map((t, i) => ({ t, l: L['f' + i] || 0 })), hasFields: Object.keys(L).some(isF), b, crannies: (L.crannies || []).filter(c => c > 0), lvT: V.lvT || 0, lvBy: V.lvBy || null, celEnd: V.celEnd || 0 };
+  }
+  function put(name, o) {   // o: {fields:[{t,l}], b, crannies, lvT, celEnd?, celKind?}
+    const S = read(), V = find(S, name); if (!V) return false; const L = V.L = V.L || {}, T = types(V);
+    for (const k of Object.keys(L)) if (!NO.has(k) && !isF(k) && !(o.b[k] > 0)) delete L[k]; for (const k in o.b) if (o.b[k] > 0) L[k] = o.b[k];
+    L.crannies = o.crannies.slice();
+    for (let t = 0; t < 4; t++) {   // לכל סוג שדה: אותן רמות, על המשבצות הקיימות לפי הסדר
+      const want = o.fields.filter(f => f.t === t).map(f => f.l).sort((x, y) => x - y), ix = T.map((q, i) => i).filter(i => T[i] === t).sort((x, y) => (L['f' + x] || 0) - (L['f' + y] || 0)); if (want.length === ix.length) ix.forEach((i, n) => { L['f' + i] = want[n]; });
+    }
+    V.lvT = o.lvT; V.lvBy = 'hand'; if (o.celEnd != null) { V.celEnd = Math.round(o.celEnd); V.celSeen = o.lvT; V.celKind = o.celKind || 'small'; }
+    try { localStorage.setItem(K, JSON.stringify(S)); if (window.TSync) TSync.touch(K); } catch (e) { return false; } return true;
+  }
+  return { get, put, KEY: K };
 })();
 
 // ---- סרגל האתר: 5 טאבים שווים + שורת כלים (סנכרון, ייבוא קובץ, תוסף). זהה בכל הדפים.

@@ -88,6 +88,7 @@ details > summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .fieldsedit .tt { grid-column: 1 / -1; font-size: .8rem; color: var(--muted); margin-top: 4px; }
 .hidden { display: none !important; }
 /* תרבות או חגיגה */
+.st button { min-height: 36px; padding: 4px 8px; font-size: .85rem; } .undo { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; margin: 0 0 8px; }
 .qform { display: grid; grid-template-columns: repeat(auto-fill, minmax(135px, 1fr)); gap: 8px 12px; }
 .qform label { display: flex; flex-direction: column; gap: 3px; font-size: .82rem; color: var(--muted); min-width: 0; }
 .qform input, .qform select { width: 100%; }
@@ -104,11 +105,11 @@ details > summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 .opt.win .nm { color: var(--accent); font-weight: 700; } .opt.win .bar i { background: var(--accent); }
 .ans { padding: 10px 0; border-top: 1px solid var(--line); } .ans:first-of-type { border-top: 0; padding-top: 0; }
 .ans .q { font-size: .82rem; color: var(--muted); } .ans .a1 { font-weight: 700; } .ans .a2 { font-size: .9rem; }
-.st { display: grid; grid-template-columns: 6.6em minmax(0, 1fr) 4.6em 9.5em; gap: 2px 10px; align-items: baseline; padding: 6px 8px; border-bottom: 1px solid var(--line); border-inline-start: 3px solid var(--accent); font-variant-numeric: tabular-nums; }
+.st { display: grid; grid-template-columns: 6.6em minmax(0, 1fr) 4.6em 9.5em 5.8em; gap: 2px 10px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); border-inline-start: 3px solid var(--accent); font-variant-numeric: tabular-nums; }
 .st .w { font-size: .82rem; color: var(--muted); } .st .x { font-size: .78rem; color: var(--muted); font-weight: 400; } .st .n { font-weight: 500; }
 .st .c, .st .r { font-size: .85rem; } .st .r { color: var(--muted); }
 .st.cel { border-inline-start-color: var(--cp); background: var(--cp-soft); } .st.res, .st.set { border-inline-start-color: var(--hero); } .st.set { background: var(--hero-soft); } .st.field { border-inline-start-color: #8a9a3c; }
-@media (max-width: 640px) { .opt { grid-template-columns: minmax(0, 1fr) auto; } .opt .bar { grid-column: 1 / -1; grid-row: 2; } .st { grid-template-columns: 5.4em minmax(0, 1fr) auto; } .st .r { grid-column: 2 / -1; } .verd .big { font-size: 1.15rem; } }
+@media (max-width: 640px) { .opt { grid-template-columns: minmax(0, 1fr) auto; } .opt .bar { grid-column: 1 / -1; grid-row: 2; } .st { grid-template-columns: minmax(0, 1fr) auto auto; } .st .w { grid-column: 1; grid-row: 1; } .st .m { grid-column: 1; grid-row: 2; } .st .r { grid-column: 1; grid-row: 3; } .st .c { grid-column: 2; grid-row: 1 / 4; } .st button { grid-column: 3; grid-row: 1 / 4; min-height: 44px; } .verd .big { font-size: 1.15rem; } }
 
 @media (max-width: 640px) {
   .hdr { display: none; }
@@ -163,6 +164,7 @@ details > summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
       <div class="note" id="cuMsg" style="margin-top:8px"></div>
       <div class="progress hidden" id="cuProg"><div></div></div>
     </div>
+    <div id="cuPlan"></div>
     <div id="cuOut"></div>
     <details class="card"><summary><b>איך זה מחושב</b></summary>
       <ul class="note" style="margin:8px 0 0;padding-inline-start:1.2em">
@@ -192,7 +194,7 @@ details > summary { cursor: pointer; color: var(--muted); padding: 8px 0; }
 
   </section>
 
-  <p class="note" style="margin-top:24px">גרסה 2026-12-24</p>
+  <p class="note" style="margin-top:24px">גרסה 2026-12-25</p>
 </div>
 
 <script src="config.js"></script>
@@ -1285,7 +1287,7 @@ function CULT(db, WALL_KEY) {
     }
     return false;
   }
-  const push = (s, o) => { if (s.log) s.log.push(Object.assign({ time: s.time, stock: s.stock + s.bag, cp: s.cp, cpv: s.cpv, inc: s.inc, free: s.free }, o)); };
+  const push = (s, o) => { if (s.log) s.log.push(Object.assign({ gi: s.gi, time: s.time, stock: s.stock + s.bag, cp: s.cp, cpv: s.cpv, inc: s.inc, free: s.free }, o)); };
   function ensureStore(C, s, c, optional, d) {
     let g = 0; while (max3(c) > s.W && g++ < 20) if (!lvl(C, s, 'warehouse', optional, d + 1, 'מחסן')) return false;
     g = 0; while (c[3] > s.G && g++ < 20) if (!lvl(C, s, 'granary', optional, d + 1, 'אסם')) return false;
@@ -1296,12 +1298,12 @@ function CULT(db, WALL_KEY) {
     let g = 0; while (s.free - pop < 1 && g++ < 30) if (!field(C, s, 3, optional, d + 1, 'יבול פנוי')) return false;
     return true;
   }
-  function field(C, s, t, optional, d = 0, why) {
-    if (d > 6) return false; const a = s.F[t]; if (a[0] >= 10) return false; const L = B[FK[t]].levels[a[0]];
-    if (!ensureStore(C, s, L.cost, optional, d)) return false; if (t !== 3 && !ensureCrop(C, s, L.pop_inc, FK[t], a[0] + 1, optional, d)) return false;
+  function field(C, s, t, optional, d = 0, why, top, at) {   // top: השדה הגבוה ביותר (בשביל משימות "שדה אחד")
+    if (d > 6) return false; const a = s.F[t]; let ix = at != null ? at : 0; if (top) { ix = a.length - 1; while (ix > 0 && a[ix] >= 10) ix--; } if (a[ix] >= 10) return false; const L = B[FK[t]].levels[a[ix]];
+    if (!ensureStore(C, s, L.cost, optional, d)) return false; if (t !== 3 && !ensureCrop(C, s, L.pop_inc, FK[t], a[ix] + 1, optional, d)) return false;
     if (!waitPay(C, s, L.cost_total, C.romans ? 0 : s.busy, optional)) return false;
-    const from = a[0]; a[0]++; for (let i = 0; i + 1 < a.length && a[i] > a[i + 1]; i++) { const x = a[i]; a[i] = a[i + 1]; a[i + 1] = x; }
-    s.pop += L.pop_inc; s.cpv += L.cp_inc; s.builds++; rates(C, s); const got = collect(C, s, FK[t]); s.log && push(s, { k: 'field', key: FK[t], from, to: from + 1, cost: L.cost_total, got, why }); return true;
+    const from = a[ix]; a[ix]++; for (let i = ix; i + 1 < a.length && a[i] > a[i + 1]; i++) { const x = a[i]; a[i] = a[i + 1]; a[i + 1] = x; }
+    s.pop += L.pop_inc; s.cpv += L.cp_inc; s.builds++; rates(C, s); const got = collect(C, s, FK[t]); s.log && push(s, { k: 'field', key: FK[t], t, from, to: from + 1, cnt: a.filter(l => l > from).length, cost: L.cost_total, got, why }); return true;
   }
   function lvl(C, s, key, optional, d = 0, why) {   // רמה אחת, כולל דרישות קדם
     if (d > 6) return false; const bd = B[key]; if (!bd) return false; const cur = s.lv[key] || 0; if (cur >= bd.max_level) return false;
@@ -1321,16 +1323,32 @@ function CULT(db, WALL_KEY) {
     const one = key === 'town_hall' || key === 'main_building' || key === 'warehouse' || key === 'granary'; const c0 = s.cpv; let g = 0;
     do { if (!lvl(C, s, key, optional)) return g > 0; } while (!one && s.cpv <= c0 && ++g < 4); return true;
   }
+  const CRP = B.cranny.levels.map((_, l) => { let c = 0, best = Infinity; const v0 = l ? B.cranny.levels[l - 1].cp_per_day : 0; for (let j = l; j < 10; j++) { c += B.cranny.levels[j].cost_total; const d = B.cranny.levels[j].cp_per_day - v0; if (d > 0) best = Math.min(best, c / d); } return best; });
   function cranny(C, s, optional) {
-    let i = -1, lo = 99; s.cr.forEach((l, j) => { if (l < 10 && l < lo) { lo = l; i = j; } });
+    // הנקיק שנותן הכי הרבה נק"ת למשאב (לא תמיד הנמוך ביותר: אחרי 7→9 עדיף 9→10 באותו נקיק)
+    let i = -1, lo = 99, bp = Infinity; s.cr.forEach((l, j) => { if (l < 10) { const v = CRP[l]; if (v < bp - 1e-9) { bp = v; i = j; } if (l < lo) lo = l; } });
     const n = Object.keys(s.lv).filter(k => s.lv[k] > 0 && k !== 'rally_point' && k !== C.wall).length + s.cr.length;
     const addNew = n < 20 && s.cr.length < 7; if (i < 0 && !addNew) return false;
-    if (addNew && (i < 0 || lo >= 3)) { s.cr.push(0); i = s.cr.length - 1; lo = 0; }
+    if (addNew && (i < 0 || (lo > 0 && CRP[0] < bp))) { s.cr.push(0); i = s.cr.length - 1; lo = 0; }
     const c0 = s.cpv; let g = 0;
-    do { const l = s.cr[i]; if (l >= 10) break; const L = B.cranny.levels[l]; if (!ensureStore(C, s, L.cost, optional, 1) || !ensureCrop(C, s, L.pop_inc, 'cranny', l + 1, optional, 1) || !waitPay(C, s, L.cost_total, s.busy, optional)) { if (s.cr[i] === 0) s.cr.splice(i, 1); return g > 0; }
-      s.cr[i]++; s.pop += L.pop_inc; s.cpv += L.cp_inc; s.builds++; rates(C, s); const got = collect(C, s, 'cranny'); s.log && push(s, { k: 'b', key: 'cranny', ci: i, from: l, to: l + 1, cost: L.cost_total, got }); } while (s.cpv <= c0 && ++g < 4);
+    do { if (s.cr[i] >= 10) break; if (!crStep(C, s, i, optional)) return g > 0; } while (s.cpv <= c0 && ++g < 4);
     return true;
   }
+  function crStep(C, s, i, optional) {
+    const l = s.cr[i], L = B.cranny.levels[l]; if (!ensureStore(C, s, L.cost, optional, 1) || !ensureCrop(C, s, L.pop_inc, 'cranny', l + 1, optional, 1) || !waitPay(C, s, L.cost_total, s.busy, optional)) { if (s.cr[i] === 0) s.cr.splice(i, 1); return false; }
+    s.cr[i]++; s.pop += L.pop_inc; s.cpv += L.cp_inc; s.builds++; rates(C, s); const got = collect(C, s, 'cranny'); s.log && push(s, { k: 'b', key: 'cranny', ci: i, from: l, to: l + 1, cost: L.cost_total, got }); return true;
+  }
+  // צעד מפורש של תוכנית שמורה: x:b:מבנה:רמה · x:cr:איזה:רמה · x:f:סוג:מרמה:כמה · x:res:רמה · x:set:כמה · x:cel · x:cel2
+  function exact(C, s, g) {
+    const p = g.split(':'), k = p[1]; if (doneG(C, s, p)) return;
+    if (k === 'res') residence(C, s); else if (k === 'set') settler(C, s); else if (s.cpAt !== null) return;
+    else if (k === 'cel' || k === 'cel2') celebrate(C, s, k === 'cel2');
+    else if (k === 'b') { let n = 0; while ((s.lv[p[2]] || 0) < +p[3] && n++ < 20) if (!lvl(C, s, p[2], true)) break; }
+    else if (k === 'cr') { let i = +p[2]; if (i >= s.cr.length) { if (s.cr.length >= 7) return; s.cr.push(0); i = s.cr.length - 1; } while (s.cr[i] < +p[3]) if (!crStep(C, s, i, true)) break; }
+    else if (k === 'f') { const a = s.F[+p[2]], from = +p[3]; const ix = a.lastIndexOf(from); if (ix < 0) return; field(C, s, +p[2], true, 0, undefined, false, ix); }
+  }
+  function doneG(C, s, p) { const k = p[1]; return k === 'res' ? (s.lv[C.adm] || 0) >= +p[2] : k === 'set' ? s.sets >= +p[2] : k === 'b' ? (s.lv[p[2]] || 0) >= +p[3] : k === 'cr' ? (s.cr[+p[2]] || 0) >= +p[3] : k === 'f' ? s.F[+p[2]].filter(l => l > +p[3]).length >= +p[4] : false; }
+  const toGenes = log => log.map(e => e.k === 'cel' ? (e.great ? 'x:cel2' : 'x:cel') : e.k === 'set' ? `x:set:${e.n}` : e.k === 'res' ? `x:res:${e.to}` : e.k === 'field' ? `x:f:${e.t}:${e.from}:${e.cnt}` : e.key === 'cranny' ? `x:cr:${e.ci}:${e.to}` : `x:b:${e.key}:${e.to}`);
   function celebrate(C, s, great) {
     const th = s.lv.town_hall || 0; if (!th || s.cpAt !== null || (great && th < 10)) return false; const R = great ? CELG : CELS;
     if (!ensureStore(C, s, R.cost, true, 1)) return false; if (!waitPay(C, s, R.cost_total, s.thFree, true)) return false;
@@ -1351,13 +1369,13 @@ function CULT(db, WALL_KEY) {
   function run(C, seq, log) {
     const s = init(C); if (log) s.log = [];
     for (let i = 0; i < seq.length; i++) {
-      const g = seq[i]; if (s.cpAt !== null && s.sets >= 3) break; if (s.time > 1500) break;
-      if (g === 'res') residence(C, s); else if (g === 'set') settler(C, s);
+      const g = seq[i]; if (s.cpAt !== null && s.sets >= 3) break; if (s.time > 1500) break; s.gi = i;
+      if (g[0] === 'x') exact(C, s, g); else if (g === 'res') residence(C, s); else if (g === 'set') settler(C, s);
       else if (s.cpAt !== null) continue;
       else if (g === 'cel') celebrate(C, s, false); else if (g === 'cel2') celebrate(C, s, true); else if (g === 'cr') cranny(C, s, true);
-      else if (g[0] === 'f' && g[1] === ':') field(C, s, +g[2], true); else building(C, s, g, true);
+      else if (g[1] === ':') field(C, s, +g[2], true, 0, undefined, g[0] === 'm'); else building(C, s, g, true);
     }
-    let g = 0; while ((s.lv[C.adm] || 0) < 10 && s.sets < 3 && g++ < 12) if (!residence(C, s)) return { fin: Infinity, s };
+    s.gi = -1; let g = 0; while ((s.lv[C.adm] || 0) < 10 && s.sets < 3 && g++ < 12) if (!residence(C, s)) return { fin: Infinity, s };
     g = 0; while (s.sets < 3 && g++ < 4) if (!settler(C, s)) return { fin: Infinity, s };
     const settle = Math.max(s.setDone, 0); if (s.cpAt === null) { while (s.cpAt === null && s.time < 3000 && s.cpv > 0) adv(C, s, Math.min(24, (C.need - s.cp) / (s.cpv / 24) + 1e-6)); if (s.cpAt === null) return { fin: Infinity, s }; }
     return { fin: Math.max(s.cpAt, settle), cpAt: s.cpAt, setAt: settle, s };
@@ -1365,7 +1383,7 @@ function CULT(db, WALL_KEY) {
 
   // ---- חיפוש
   function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
-  const CPB = C => ['embassy', 'marketplace', 'academy', 'main_building', 'smithy', 'stable', 'barracks', 'workshop', 'rally_point', 'warehouse', 'granary', 'hero_mansion', C.wall, 'cr'].filter(k => k === 'cr' || B[k]);
+  const CPB = C => ['embassy', 'marketplace', 'academy', 'main_building', 'smithy', 'stable', 'barracks', 'workshop', 'rally_point', 'warehouse', 'granary', 'hero_mansion', C.wall, 'cr'].concat(C.P.tribe === 'gauls' ? ['trapper'] : []).filter(k => k === 'cr' || B[k]);
   // סדר המבנים לפי נק"ת ליום לכל משאב (כולל דרישות, יבול והחזר ממשימות)
   function greedyOrder(C, n) {
     const Cx = Object.assign({}, C, { need: 1e12, s0: null }); const s = init(Cx); s.stock = 1e9; s.bag = 0; s.busy = 0; s.nextDaily = Infinity; const out = [];
@@ -1377,14 +1395,16 @@ function CULT(db, WALL_KEY) {
     }
     return out;
   }
+  // הציון: שעות עד הכפר השני. בין שתי דרכים באותו זמן – זו שמשאירה יותר משאבים ופחות צעדים
+  const value = (C, seq) => { const r = run(C, seq); return r.fin === Infinity ? 1e6 : r.fin - Math.min(1, (r.s.stock + r.s.bag) * 1e-5) + 0.004 * r.s.builds; };
   // fam: {head:[...צעדים קבועים בהתחלה], ban:Set}
   function search(C, fam, order, iters, seed, seeds, tune) {
     const T0 = (tune && tune.T0) || 3, NS = (tune && tune.ns) || 3;
     const R = rng(seed), ban = fam.ban || new Set(), head = fam.head || []; const ok = g => !ban.has(g);
-    const score = q => { const r = run(C, head.concat(q)); return r.fin === Infinity ? 1e6 : r.fin - Math.min(1, (r.s.stock + r.s.bag) * 2e-6) + 0.002 * r.s.builds; };
-    const pool = CPB(C).concat(['f:0', 'f:1', 'f:2', 'f:3', 'cel', 'cel', 'cel', 'town_hall', 'res', 'res', 'set']).concat((C.P.b.town_hall || 0) >= 7 ? ['cel2'] : []).filter(ok);
+    const score = q => value(C, head.concat(q));
+    const pool = CPB(C).concat(['f:0', 'f:1', 'f:2', 'f:3', 'm:0', 'm:1', 'm:2', 'm:3', 'cel', 'cel', 'cel', 'town_hall', 'res', 'res', 'set']).concat((C.P.b.town_hall || 0) >= 7 ? ['cel2'] : []).filter(ok);
     const o = order.filter(ok), res10 = Math.max(0, 10 - (C.P.b[C.adm] || 0)), sets = 3 - (C.P.settlers || 0), Rs = n => Array(n).fill('res'), Ss = Array(sets).fill('set');
-    let cand = (seeds || []).map(q => q.filter(ok));
+    let cand = (seeds || []).filter(q => !ban.size || !q.some(g => g[0] === 'x')).map(q => q.filter(ok));
     for (const K of [0, 3, 6, 10, 15, 22, 30]) for (const gap of [1, 3, 6]) for (const rm of [0, 1, 2]) for (const th of [0, 2, 5]) {
       const q = []; if (rm === 0) q.push(...Rs(res10), ...Ss); q.push(...o.slice(0, K)); for (let i = 0; i < th; i++) if (ok('town_hall')) q.push('town_hall'); if (rm === 1) q.push(...Rs(res10), ...Ss);
       let j = K; for (let c = 0; c < 9; c++) { if (ok('cel')) q.push('cel'); q.push(...o.slice(j, j + gap)); j += gap; if (rm === 2) { q.push('res', 'res'); } } if (rm === 2) q.push(...Rs(res10), ...Ss); cand.push(q);
@@ -1404,8 +1424,22 @@ function CULT(db, WALL_KEY) {
         const v = score(q); if (v <= cv || R() < Math.exp((cv - v) / T)) { cur = q; cv = v; if (v < best.v) best = { q: q.slice(), v }; }
       }
     }
-    // ניקוי: מורידים צעדים שלא עוזרים
-    let q = best.q, v = best.v; for (let i = q.length - 1; i >= 0; i--) { const q2 = q.slice(0, i).concat(q.slice(i + 1)); const v2 = score(q2); if (v2 <= v + 1e-6) { q = q2; v = v2; } }
+    // ליטוש: בודקים כל הזזה, הוספה, החלפה ומחיקה של צעד אחד, עד ששום שינוי לא עוזר
+    const uniq = [...new Set(pool)]; let bq = best.q.slice(), bv = best.v, left = (tune && tune.budget) || 4e5;   // תקציב עבודה: בכפר התחלתי התוכנית ארוכה
+    const trim = () => { for (let i = bq.length - 1; i >= 0; i--) { const q2 = bq.slice(0, i).concat(bq.slice(i + 1)), v2 = score(q2); if (v2 <= bv + 1e-6) { bq = q2; bv = v2; } } };
+    const polish = () => { trim();
+      for (let pass = 0, up = true; up && pass < 8 && left > 0; pass++) {
+        up = false; const tryQ = q2 => { if (left <= 0) return false; left -= q2.length + 5; const v2 = score(q2); if (v2 < bv - 1e-4) { bq = q2; bv = v2; up = true; return true; } return false; };
+        for (let i = 0; i < bq.length; i++) for (let j = 0; j < bq.length; j++) if (i !== j && bq[i] !== bq[j]) { const q2 = bq.slice(), g = q2.splice(i, 1)[0]; q2.splice(j, 0, g); tryQ(q2); }
+        for (let i = 0; i <= bq.length; i++) for (const g of uniq) { const a = bq.slice(); a.splice(i, 0, g); if (!tryQ(a) && i < bq.length && bq[i] !== g) { const b = bq.slice(); b[i] = g; tryQ(b); } }
+        trim();
+      } };
+    polish();
+    for (let k = 0; k < ((tune && tune.ils) || 0) && left > 0; k++) {   // בועטים בתוכנית הטובה ומלטשים שוב
+      const q0 = bq, v0 = bv; const q = bq.slice(); for (let n = 2 + Math.floor(R() * 4); n > 0; n--) { const m = R(), i = Math.floor(R() * q.length); if (m < 0.45 && q.length > 3) q.splice(i, 1); else if (m < 0.8) q.splice(i, 0, uniq[Math.floor(R() * uniq.length)]); else if (q.length > 1) q.splice(Math.floor(R() * q.length), 0, q.splice(i, 1)[0]); }
+      bq = q; bv = score(q); polish(); if (bv > v0 - 1e-6) { bq = q0; bv = v0; }
+    }
+    let q = bq, v = bv; for (let i = q.length - 1; i >= 0; i--) { const q2 = q.slice(0, i).concat(q.slice(i + 1)); const v2 = score(q2); if (v2 <= v + 1e-6) { q = q2; v = v2; } }
     return { seq: head.concat(q), tail: q, v };
   }
   // האפשרויות שמשווים. head = מה עושים קודם כל, ban = מה אסור
@@ -1418,16 +1452,18 @@ function CULT(db, WALL_KEY) {
   function ctx(P) { const k = JSON.stringify(P); if (CC.key !== k) { const C = prep(P); CC.key = k; CC.C = C; CC.order = greedyOrder(C, 60); } return CC; }
   // עבודה אחת (רצה ב-worker): שלב 1 – חיפוש רחב; שלב 2 – ליטוש מהמסלולים הטובים של כל האפשרויות
   function job(P, fam, iters, seed, seeds) {
-    const x = ctx(P), f = families(P)[fam]; const r = search(x.C, { head: f.head, ban: new Set(f.ban || []) }, x.order, iters, seed, seeds, seeds && seeds.length ? { T0: 0.7, ns: 2 } : { T0: 1, ns: 2 });
+    const x = ctx(P), f = families(P)[fam]; const r = search(x.C, { head: f.head, ban: new Set(f.ban || []) }, x.order, iters, seed, seeds, seeds && seeds.length ? { T0: 0.4, ns: 2, ils: fam === 'free' ? 14 : 3, budget: fam === 'free' ? 2.2e6 : 6e5 } : { T0: 0.6, ns: 2 });
     return { fam, seq: r.seq, tail: r.tail, v: r.v };
   }
-  function finish(P, out) {
+  function finish(P, out, old) {
     const { C, order } = ctx(P); const TH = Object.keys(out); const F = families(P);
     // free יכול הכל – אז הוא אף פעם לא גרוע מהאחרים; thFix כולל גם את "בלי חגיגות" ו"חגיגה עכשיו" אם לא העלו שם עירייה
     const better = (k, src) => { if (out[k] && out[src] && out[src].v < out[k].v) out[k] = Object.assign({}, out[src], { fam: k }); };
     if (out.thFix) { better('thFix', 'noCel'); if (out.celNow && !out.celNow.seq.includes('town_hall')) better('thFix', 'celNow'); }
     for (const k of TH) better('free', k);
-    const res = {}; for (const k in out) { const r = run(C, out[k].seq, true); res[k] = { fin: r.fin, cpAt: r.cpAt, setAt: r.setAt, log: r.s.log, seq: out[k].seq, cels: r.s.log.filter(e => e.k === 'cel').length, th: r.s.lv.town_hall || 0, cpv: r.s.cpv, builds: r.s.builds, left: r.s.stock + r.s.bag }; }
+    // תוכנית שמורה נשארת, אלא אם נמצאה דרך שמהירה ממנה ב-10 דקות לפחות
+    let kept = false, gain = null; if (old && old.length) { const v = value(C, old); if (v < 1e6) { gain = v - out.free.v; if (gain < 1 / 6) { out.free = { fam: 'free', seq: old, tail: old, v }; kept = true; } } }
+    const res = {}; for (const k in out) { const r = run(C, out[k].seq, true); res[k] = { fin: r.fin, cpAt: r.cpAt, setAt: r.setAt, log: r.s.log, genes: toGenes(r.s.log), seq: out[k].seq, cels: r.s.log.filter(e => e.k === 'cel').length, th: r.s.lv.town_hall || 0, cpv: r.s.cpv, builds: r.s.builds, left: r.s.stock + r.s.bag }; }
     // כמה מביאים המשאבים של חגיגה אחת אם שמים אותם במבני תרבות עכשיו (לפי הסדר המשתלם, כולל דרישות ויבול)
     const s0 = init(C), Cx = Object.assign({}, C, { need: 1e12, s0: null }), s1 = init(Cx); s1.stock = 1e9; s1.nextDaily = Infinity; s1.busy = 0;
     const eq = cost => { let spent = 0, gain = 0, i = 0; const s2 = init(Cx); s2.stock = 1e9; s2.nextDaily = Infinity; s2.busy = 0;
@@ -1438,14 +1474,17 @@ function CULT(db, WALL_KEY) {
     // המסלול של המתיישבים לבד: משאבים ושעות מינימום
     let resC = 0, resH = 0; const cur = s0.lv[C.adm] || 0, mf = B.main_building.levels[(s0.lv.main_building || 1) - 1].build_time_factor; if ((P.settlers || 0) < 3) for (let l = cur; l < 10; l++) { resC += B[C.adm].levels[l].cost_total; resH += B[C.adm].levels[l].time_s_mb1 * mf / 3600; }
     const left = Math.max(0, 3 - (P.settlers || 0));
-    return { res, now: { cpv: s0.cpv, inc: s0.inc, free: s0.free, pop: s0.pop, W: s0.W, G: s0.G, celAdd: add, eqGain: eq(CELS.cost_total), celCost: CELS.cost_total, celW: max3(CELS.cost) }, thUp, chain: { res: cur, resC, resH, sets: left, setC: left * C.setTot, setH: left * C.setH, one: C.setH } };
+    return { res, kept, gain, now: { cpv: s0.cpv, inc: s0.inc, free: s0.free, pop: s0.pop, W: s0.W, G: s0.G, celAdd: add, eqGain: eq(CELS.cost_total), celCost: CELS.cost_total, celW: max3(CELS.cost) }, thUp, chain: { res: cur, resC, resH, sets: left, setC: left * C.setTot, setH: left * C.setH, one: C.setH } };
   }
   function compare(P, opt) {   // הכל ברצף (בדיקות)
     const it = (opt && opt.iters) || 8000, sd = (opt && opt.seed) || 1, F = Object.keys(families(P)); let out = {}; F.forEach((k, i) => { out[k] = job(P, k, it, sd * 100 + i, []); });
     const tails = F.map(k => out[k].tail); F.forEach((k, i) => { const r = job(P, k, it, sd * 100 + 50 + i, tails); if (r.v < out[k].v) out[k] = r; }); return finish(P, out);
   }
+  // תוכנית שמורה מהמצב הנוכחי: מה שכבר נבנה יורד, והזמנים מחושבים מחדש
+  function replay(P, genes) { const C = prep(P), s = init(C), left = genes.filter(g => !doneG(C, s, g.split(':'))), r = run(C, left, true); return { genes: left, fin: r.fin, cpAt: r.cpAt, setAt: r.setAt, log: r.s.log, builds: r.s.builds, cpv: r.s.cpv }; }
+  function reward(P0, P1) { const C = prep(P0), a = init(C), b = init(prep(P1)); let res = 0, xp = 0; const bn = 1 + 0.02 * Math.max(0, (P0.heroLevel || 0) - 1); for (const t of C.tasks) if (!a.done[t.i] && b.done[t.i]) { res += Math.round(t.r * bn) * 4; xp += Math.round(t.xp * bn); } return { res, xp, level: lvlFromXp((P0.heroXp || 0) + xp) }; }
   const model = P => { const s = init(prep(P)); return { pool: s.pool, inc: s.inc, free: s.free, cpv: s.cpv, pop: s.pop }; };
-  return { prep, init, run, search, compare, greedyOrder, families, job, finish, model };
+  return { prep, init, run, search, compare, greedyOrder, families, job, finish, model, replay, reward, value };
 }
 </script>
 <script>
@@ -1497,14 +1536,17 @@ function applyImport(results) {
   S.startEpoch = serverStartEpoch() ?? S.startEpoch; S.utcOff = parseFloat($('utcOff').value || '0');
   // כמה כפרים בקובץ: עובדים על כפר אחד (הנוכחי, או הראשון ברשימה)
   const dn = [...new Set(results.filter(r => (r.type === 'dorf1' || r.type === 'dorf2') && r.villageName).map(r => r.villageName))];
-  const oldOff = S.utcOff ?? 0; let end = { th: S.thFreeH > 0 && S.asOf ? S.asOf + S.thFreeH * 3600 : 0, res: S.resBusyH > 0 && S.asOf ? S.asOf + S.resBusyH * 3600 : 0 }, stockT = S.asOf, cpT = S.asOf, srcT = 0, d2New = false, cpNew = false;
+  const oldOff = S.utcOff ?? 0; let end = { th: S.thFreeH > 0 && S.asOf ? S.asOf + S.thFreeH * 3600 : 0, res: S.resBusyH > 0 && S.asOf ? S.asOf + S.resBusyH * 3600 : 0 }, stockT = S.asOf, cpT = S.asOf, srcT = 0, d2New = false, cpNew = false; const endTh0 = end.th;
   if (dn.length > 1) { const first = dn.includes(S.villageName) ? S.villageName : ((results.find(r => r.villages && r.villages.length) || { villages: [] }).villages.map(v => v.name).find(n => dn.includes(n)) || dn[0]); S.villageName = first; }
   { const nm = dn.length === 1 ? dn[0] : S.villageName, solo = TImport.SOLO; if (nm) results = results.map(r => r.villageName && r.villageName !== nm ? (solo.test(r.type) ? Object.assign({}, r, { stock: null, prod: null }) : null) : r).filter(Boolean); }
   S.got = S.got || {};
   for (const r of results) if ((r.type === 'dorf1' || r.type === 'dorf2') && r.villageName) S.villageName = r.villageName;
-  for (const r of results) {
+  for (let r of results) {
     const T = pageT(r); srcT = Math.max(srcT, T);
     if (r.utcOffsetH != null) { $('utcOff').value = r.utcOffsetH; S.utcOff = r.utcOffsetH; }
+    const older = (S.lvHand || 0) > T + 1;   // לחצת "בניתי" אחרי שהדף הזה נשמר: הרמות והמשאבים אצלך חדשים יותר
+    if (older && /^(dorf1|dorf2|hero_inv|townhall|page)$/.test(r.type)) { chips.push('<span class="chip w">דלגתי על דף ישן יותר ממה שסימנת "בניתי"</span>'); continue; }
+    if (older) r = Object.assign({}, r, { stock: null, prod: null, cpPct: null });
     if (r.stock) { S.stock = r.stock.reduce((a, b) => a + b, 0); S.stockBy = r.stock; stockT = T; }
     if (r.prod && r.prod.every(x => x != null)) S.gameProd = { sum: r.prod.reduce((a, b) => a + b, 0), free: r.freeCrop ?? null };
     if (r.villagesOwned) S.villagesOwned = r.villagesOwned;
@@ -1557,6 +1599,8 @@ function applyImport(results) {
   const m = CX.model(cuP()), h = t => Math.max(0, asOf - (t || asOf)) / 3600;
   S.stock = Math.max(0, Math.min(Math.max(m.pool, S.stock), S.stock + m.inc * h(stockT))); S.cp += m.cpv * h(cpT) / 24;
   S.thFreeH = Math.max(0, (end.th - asOf) / 3600); S.resBusyH = Math.max(0, (end.res - asOf) / 3600); S.asOf = asOf; S.srcAt = srcT; S.live = true;
+  if (d2New || results.some(r => r.type === 'dorf1')) S.lvT = Math.max(...results.filter(r => /^dorf[12]$/.test(r.type)).map(pageT), S.lvHand || 0); S.undo = null;
+  if (S.plan && S.plan.steps && end.th > endTh0 + 3600) { const i = S.plan.steps.findIndex(g => /^x:cel/.test(g)); if (i >= 0) S.plan.steps.splice(i, 1); }   // התחילה חגיגה חדשה
   chips.push(`משאבים ${nf(S.stock)}`, `נק"ת ${nf(S.cp)}`); if (S.thFreeH > 0) chips.push(`🎉 חגיגה עד ${fmtServer(end.th)}`);
   save(); return chips;
 }
@@ -1649,8 +1693,8 @@ function applyEdit() {
   S.hero.level = +$('edHl').value || 0; S.hero.pointsRes = +$('edHp').value || 0; S.hero.xp = Math.max(S.hero.xp || 0, 25 * S.hero.level * (S.hero.level + 1));
   S.troops = +$('edTr').value || 0; S.settlers = +$('edSe').value || 0; S.thFreeH = +$('edTh').value || 0; S.resBusyH = +$('edRb').value || 0;
   S.raid = { lootPerHour: +$('edLoot').value || 0, fill: Math.max(0, Math.min(100, +$('edFill').value || 0)) / 100 };
-  S.asOf = Date.now() / 1000; S.live = true; S.srcAt = S.asOf; S.got = Object.assign(S.got || {}, { cp: Date.now(), d1: S.got?.d1 || Date.now(), d2: S.got?.d2 || Date.now() });
-  save(); renderState();
+  S.asOf = Date.now() / 1000; S.live = true; S.srcAt = S.asOf; S.lvT = S.lvHand = S.asOf; S.undo = null; S.got = Object.assign(S.got || {}, { cp: Date.now(), d1: S.got?.d1 || Date.now(), d2: S.got?.d2 || Date.now() });
+  save(); pushVillage(false); renderState(); renderPlan();
 }
 
 // ------------------------------------------------------------------ compute (worker)
@@ -1787,7 +1831,7 @@ function cuP(raw) {   // raw: בלי כיול (לחישוב הכיול עצמו)
   const hs = S.startEpoch && S.asOf ? Math.max(0, (S.asOf - S.startEpoch) / 3600) : null, hl = S.hero.level || 0;
   return { tribe: S.tribe, fields: S.fields.map(f => ({ t: f.t, l: f.l })), b, crannies: S.crannies.slice(), stock: S.stock || 0, bag: S.bag || 0, cp: S.cp || 0, need: DB.rules.culture.threshold_to_own_n_villages[String((S.villagesOwned || 1) + 1)] || 2000,
     heroLevel: hl, heroXp: Math.max(S.hero.xp || 0, 25 * hl * (hl + 1)), heroPts: S.hero.pointsRes || 0, extra: raw ? 0 : (S.raid?.lootPerHour || 0), troopUpkeep: raw || a.prod != null ? 0 : (S.troops || 0),
-    adjProd: a.prod || 0, adjCrop: a.crop || 0, adjCp: a.cp || 0, thFree: S.thFreeH || 0, resBusy: S.resBusyH || 0, settlers: S.settlers || 0, settlersDone: 0, celHeld: (S.celebrationsHeld || S.thFreeH > 0) ? 1 : 0, hoursSince: hs };
+    adjProd: a.prod || 0, adjCrop: a.crop || 0, adjCp: a.cp || 0, thFree: S.thFreeH || 0, resBusy: S.resBusyH || 0, settlers: S.settlers || 0, settlersDone: S.setDoneAt && S.asOf ? Math.max(0, (S.setDoneAt - S.asOf) / 3600) : 0, celHeld: (S.celebrationsHeld || S.thFreeH > 0) ? 1 : 0, hoursSince: hs };
 }
 function renderCuForm() {
   const F = $('cuForm'); if (!F) return;
@@ -1812,7 +1856,7 @@ $('cuForm').addEventListener('change', e => {
   else if (k === 'inc') { const up = S.adj.prod == null ? (S.troops || 0) : 0; S.adj.prod = (S.adj.prod || 0) + v - (m.inc + up - (S.raid?.lootPerHour || 0)); } else if (k === 'loot') S.raid = Object.assign({ fill: null }, S.raid, { lootPerHour: v }); else if (k === 'free') S.adj.crop = (S.adj.crop || 0) + v - m.free;
   else if (k === 'th') { if (v) S.b.town_hall = Math.min(20, v); else delete S.b.town_hall; } else if (k === 'res') { if (v) S.b.residence = Math.min(20, v); else delete S.b.residence; }
   else if (k === 'set') S.settlers = Math.min(3, v); else if (k === 'thh') S.thFreeH = v; else if (k === 'held') S.celebrationsHeld = e.target.checked ? 1 : 0;
-  save(); renderState();
+  if (k === 'th' || k === 'res') { S.lvT = S.lvHand = Date.now() / 1000; } S.undo = null; save(); if (k === 'th' || k === 'res') pushVillage(false); renderState(); renderPlan();
 });
 
 // ---- הרצה: כל אפשרות ב-worker, שני שלבים
@@ -1829,28 +1873,28 @@ async function cuCompute() {
   if (!S) { $('cuMsg').textContent = 'אין עדיין נתונים: ייבא קובץ מהמשחק (📂 למעלה) או לחץ "שרת חדש" בהגדרות.'; $('setupCard').open = true; return; }
   const my = ++cuRun, P = cuP(), m = CX.model(P); if (P.cp >= P.need && P.settlers >= 3) { $('cuOut').innerHTML = '<div class="verd"><div class="big">הכל מוכן – שלח את המתיישבים.</div></div>'; return; }
   if (m.inc <= 0) { $('cuMsg').textContent = 'הייצור לשעה יוצא 0 או שלילי – בדוק את השדות למעלה.'; return; }
-  const F = Object.keys(CX.families(P)), base = F.concat(P.b.town_hall ? ['free'] : ['thNow', 'free', 'free']), it = 8000, tot = base.length * 2; let n = 0;
+  const F = Object.keys(CX.families(P)), base = F.concat(P.b.town_hall ? ['free'] : ['thNow', 'free', 'free']), it = 8000, tot = base.length * 2 + 2; let n = 0;
   const bar = $('cuProg'); bar.classList.remove('hidden'); bar.firstElementChild.style.width = '3%'; $('cuGo').disabled = true; $('cuMsg').textContent = 'מנסה אלפי סדרי בנייה... (עד חצי דקה)'; const t0 = Date.now();
   const tick = () => { n++; bar.firstElementChild.style.width = `${3 + 97 * n / tot}%`; };
   try {
     cuWorkers(Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1))); const out = {}; const take = rs => rs.forEach(r => { if (!out[r.fam] || r.v < out[r.fam].v) out[r.fam] = r; });
     take(await cuBatch(base.map((fam, i) => ({ P, fam, it, seed: 101 + i, seeds: [] })), tick)); if (my !== cuRun) return;
-    const tails = Object.values(out).map(r => r.tail); take(await cuBatch(base.map((fam, i) => ({ P, fam, it, seed: 501 + i, seeds: tails })), tick)); if (my !== cuRun) return;
-    renderCult(CX.finish(P, out), P); $('cuMsg').textContent = `חושב ב-${Math.max(1, Math.round((Date.now() - t0) / 1000))} שניות`;
+    const old = S.plan && S.plan.steps && S.plan.steps.length ? CX.replay(P, S.plan.steps).genes : null, tails = Object.values(out).map(r => r.tail).concat(old ? [old] : []), base2 = base.concat('free', 'free'); take(await cuBatch(base2.map((fam, i) => ({ P, fam, it, seed: 501 + i, seeds: tails })), tick)); if (my !== cuRun) return;
+    renderCult(CX.finish(P, out, old), P); $('cuMsg').textContent = `חושב ב-${Math.max(1, Math.round((Date.now() - t0) / 1000))} שניות`;
   } catch (e) { $('cuMsg').textContent = 'שגיאה בחישוב: ' + e.message; }
   cuPool.forEach(w => w.terminate()); cuPool = []; $('cuGo').disabled = false; bar.classList.add('hidden');
 }
 $('cuGo').addEventListener('click', cuCompute);
 
-const cuT = h => fmtServer(S.asOf + h * 3600), cuGap = h => h < 1 ? `${Math.max(1, Math.round(h * 60))} דק'` : h < 48 ? `${Math.round(h)} שעות` : `${(h / 24).toFixed(1)} ימים`, cuIn = h => h < 0.05 ? 'עכשיו' : 'בעוד ' + cuGap(h);
+const cuT = h => fmtServer(S.asOf + h * 3600), cuGap = h => h < 1 ? `${Math.max(1, Math.round(h * 60))} דק'` : h < 1.5 ? 'שעה' : h < 48 ? `${Math.round(h)} שעות` : `${(h / 24).toFixed(1)} ימים`, cuIn = h => h < 0.05 ? 'עכשיו' : 'בעוד ' + cuGap(h);
 function cuSteps(log) {   // מאחדים רמות רצופות של אותו מבנה באותו זמן
   const out = []; const why = e => e.why ? (e.why === 'יבול פנוי' || e.why === 'מחסן' || e.why === 'אסם' ? `בשביל ${e.why === 'יבול פנוי' ? 'יבול פנוי' : 'מקום ב' + e.why}` : `דרישה ל${NAMES[e.why] || e.why}`) : '';
   for (const e of log) {
     const l = out[out.length - 1];
-    if (l && e.k === 'b' && l.k === 'b' && e.key === 'cranny' && l.key === 'cranny' && e.time - l.t1 < 3) { const p = l.parts.find(q => q.ci === e.ci); if (p) p.to = e.to; else l.parts.push({ ci: e.ci, from: e.from, to: e.to }); l.n++; l.cost += e.cost; l.t1 = e.time; l.end = e; l.got += e.got || 0; continue; }
-    if (l && e.k === 'b' && l.k === 'b' && l.key === e.key && l.to === e.from && e.time - l.t1 < 1.5) { l.to = e.to; l.cost += e.cost; l.t1 = e.time; l.end = e; l.got += e.got || 0; continue; }
-    if (l && e.k === 'field' && l.k === 'field' && l.key === e.key && l.from === e.from && e.time - l.t1 < 1.5) { l.n++; l.cost += e.cost; l.t1 = e.time; l.end = e; l.got += e.got || 0; continue; }
-    out.push({ k: e.k, key: e.key, from: e.from, to: e.to, n: 1, cost: e.cost, time: e.time, t1: e.time, end: e, got: e.got || 0, why: why(e), add: e.add, great: e.great, h: e.h, num: e.k === 'set' ? e.n : 0, parts: e.key === 'cranny' ? [{ ci: e.ci, from: e.from, to: e.to }] : null });
+    if (l && e.k === 'b' && l.k === 'b' && e.key === 'cranny' && l.key === 'cranny' && e.time - l.t1 < 3) { const p = l.parts.find(q => q.ci === e.ci); if (p) p.to = e.to; else l.parts.push({ ci: e.ci, from: e.from, to: e.to }); l.n++; l.cost += e.cost; l.t1 = e.time; l.end = e; l.raw.push(e); l.got += e.got || 0; continue; }
+    if (l && e.k === 'b' && l.k === 'b' && l.key === e.key && l.to === e.from && e.time - l.t1 < 1.5) { l.to = e.to; l.cost += e.cost; l.t1 = e.time; l.end = e; l.raw.push(e); l.got += e.got || 0; continue; }
+    if (l && e.k === 'field' && l.k === 'field' && l.key === e.key && l.from === e.from && e.time - l.t1 < 1.5) { l.n++; l.cost += e.cost; l.t1 = e.time; l.end = e; l.raw.push(e); l.got += e.got || 0; continue; }
+    out.push({ k: e.k, key: e.key, from: e.from, to: e.to, n: 1, cost: e.cost, time: e.time, t1: e.time, end: e, got: e.got || 0, raw: [e], why: why(e), add: e.add, great: e.great, h: e.h, num: e.k === 'set' ? e.n : 0, parts: e.key === 'cranny' ? [{ ci: e.ci, from: e.from, to: e.to }] : null });
   }
   return out;
 }
@@ -1859,12 +1903,65 @@ function cuCrannies(parts) {   // נקיק חדש או קיים, כל אחד מ�
   for (const p of parts) { const t = p.ci >= old && !p.from ? `${nm(p)} עד רמה ${p.to}` : `${nm(p)} ${p.from}→${p.to}`; m.set(t, (m.get(t) || 0) + 1); }
   return [...m].map(([t, n]) => t + (n > 1 ? ` ×${n}` : '')).join(' · ');
 }
-function cuStepHtml(x) {
+function cuStepHtml(x, i) {
   const n = x.k === 'cel' ? `🎉 חגיגה ${x.great ? 'גדולה' : 'קטנה'} (+${nf(x.add)} נק"ת)` : x.k === 'set' ? `🧳 מתיישב ${x.num} (${dur(x.h)})` : x.k === 'res' ? `${NAMES[x.key]} ${x.from}→${x.to} (${dur(x.h)})` : x.parts ? cuCrannies(x.parts) : `${NAMES[x.key] || x.key}${x.n > 1 ? ` ×${x.n}` : ''} ${x.from}→${x.to}`;
-  return `<div class="st ${x.k}"><span class="w">${x.time < 0.05 ? 'עכשיו' : cuT(x.time)}</span><span><span class="n">${n}</span>${x.why ? ` <span class="x">${x.why}</span>` : ''}${x.got ? ` <span class="chip c">+${nf(x.got)} ממשימות</span>` : ''}</span><span class="c">${nf(x.cost)}</span><span class="r">${nf(x.end.cp)} נק"ת · ${Math.round(x.end.cpv)}/יום</span></div>`;
+  return `<div class="st ${x.k}"><span class="w">${x.time < 0.05 ? 'עכשיו' : cuT(x.time)}</span><span class="m"><span class="n">${n}</span>${x.why ? ` <span class="x">${x.why}</span>` : ''}${x.got ? ` <span class="chip c">+${nf(x.got)} ממשימות</span>` : ''}</span><span class="c">${nf(x.cost)}</span><span class="r">${nf(x.end.cp)} נק"ת · ${Math.round(x.end.cpv)}/יום</span><button type="button" data-done="${i}">${x.k === 'set' || x.k === 'cel' || x.k === 'res' ? 'התחלתי' : 'בניתי'}</button></div>`;
+}
+// ---- התוכנית: נשמרת, מתעדכנת עם "בניתי", ולא מתחלפת סתם
+let planSteps = [];
+function renderPlan(r) {
+  const box = $('cuPlan'); if (S && S.plan && S.plan.name && S.villageName && S.plan.name !== S.villageName) S.plan = null; if (!S || !S.plan || !S.plan.steps) { box.innerHTML = ''; return; }
+  const undo = S.undo ? `<div class="undo"><span class="chip c">סומן: ${S.undo.what}</span><button type="button" id="cuUndo">בטל</button></div>` : '';
+  const P = cuP(), R = CX.replay(P, S.plan.steps); S.plan.steps = R.genes;
+  if (P.cp >= P.need && P.settlers >= 3) { box.innerHTML = `<div class="card">${undo}<h2>הכל מוכן</h2><p class="note">יש נק"ת ו-3 מתיישבים. שלח אותם.</p></div>`; bindUndo(); return; }
+  if (!isFinite(R.fin)) { box.innerHTML = `<div class="card">${undo}<h2>התוכנית</h2><p class="note">התוכנית השמורה לא מתאימה למצב עכשיו. לחץ "מה עדיף עכשיו?".</p></div>`; bindUndo(); return; }
+  const loc = new Date((S.asOf + R.fin * 3600) * 1000), z = n => String(n).padStart(2, '0'); planSteps = cuSteps(R.log); const cut = Math.min(planSteps.length, 14), spend = R.log.reduce((a, e) => a + (e.k === 'b' || e.k === 'field' ? e.cost : 0), 0);
+  const changed = !r ? '' : r.kept ? '<p class="note">חישבתי שוב. לא נמצאה דרך מהירה יותר ב-10 דקות או יותר, אז התוכנית נשארה אותו דבר.</p>' : r.gain != null ? `<p class="note">התוכנית הוחלפה: נמצאה דרך שמהירה ב-${cuGap(r.gain)}.</p>` : '';
+  box.innerHTML = `<div class="card">${undo}<h2>התוכנית</h2><div class="verd" style="margin-bottom:10px"><div class="when" style="margin:0">הכפר השני מוכן: <b>${z(loc.getDate())}.${z(loc.getMonth() + 1)} ${z(loc.getHours())}:${z(loc.getMinutes())}</b> אצלך (${cuIn(R.fin)}) · ${cuT(R.fin)} שעון שרת</div></div>${changed}
+    <p class="note" style="margin:0 0 6px">${R.builds} רמות, ${nf(spend)} משאבים, בערך ${R.builds + (R.builds % 2)} זהב לסיום מיידי. השעות בשעון השרת. בכל שורה: מתי, מה, כמה עולה, וכמה נק"ת יהיו אחרי זה (סה"כ · ליום). לחיצה על "בניתי" מעדכנת את הכפר בכל האתר ומורידה את המשאבים.</p>`
+    + planSteps.slice(0, cut).map(cuStepHtml).join('') + (planSteps.length > cut ? `<details><summary>עוד ${planSteps.length - cut} צעדים</summary>${planSteps.slice(cut).map((x, i) => cuStepHtml(x, i + cut)).join('')}</details>` : '') + '</div>';
+  bindUndo();
+}
+function bindUndo() { const b = $('cuUndo'); if (b) b.addEventListener('click', () => { const u = S.undo; if (!u) return; S = JSON.parse(u.s); S.undo = null; S.lvT = S.lvHand = Date.now() / 1000; rollTo(S.lvT); save(); pushVillage(true); renderState(); renderPlan(); }); }
+$('cuPlan').addEventListener('click', e => { const b = e.target.closest('[data-done]'); if (b) stepDone(planSteps[+b.dataset.done], b.closest('.st').querySelector('.n').textContent); });
+function stepDone(x, what) {   // "בניתי": הרמות, המשאבים, המשימות והטיימרים מתעדכנים, והתוכנית ממשיכה מאותו מקום
+  if (!x) return; const now = Date.now() / 1000; rollTo(now); S.asOf = Math.max(S.asOf || 0, now); S.live = true; const snap = Object.assign({}, S, { undo: null }); S.undo = { what, s: JSON.stringify(snap) };
+  const P0 = cuP(); let cost = 0, cel = false; const drop = new Set();
+  for (const e of x.raw) {
+    cost += e.cost;
+    if (e.k === 'field') { const f = S.fields.find(q => q.t === e.t && q.l === e.from); if (f) f.l = e.to; }
+    else if (e.k === 'b' && e.key === 'cranny') { if (e.ci < S.crannies.length) S.crannies[e.ci] = Math.max(S.crannies[e.ci], e.to); else S.crannies.push(e.to); }
+    else if (e.k === 'b') S.b[e.key] = Math.max(S.b[e.key] || 0, e.to);
+    else if (e.k === 'res') { S.b[e.key] = e.to; S.resBusyH = e.h; }
+    else if (e.k === 'set') { S.settlers = Math.min(3, (S.settlers || 0) + 1); S.setDoneAt = Math.max(now, S.setDoneAt || 0) + e.h * 3600; }
+    else if (e.k === 'cel') { S.cp += Math.min(e.great ? 2000 : 500, CX.model(P0).cpv); S.thFreeH = (e.great ? 60 : 24) * Math.pow(0.964, (S.b.town_hall || 1) - 1); S.celKind = e.great ? 'great' : 'small'; S.celebrationsHeld = 1; cel = true; if (e.gi >= 0) drop.add(e.gi); }
+  }
+  S.plan.steps = S.plan.steps.filter((g, i) => !drop.has(i));
+  payOut(cost); gainTasks(P0); S.lvT = S.lvHand = now; save(); pushVillage(cel); renderState(); renderPlan();
+}
+function payOut(c) { const fb = Math.min(S.bag || 0, c); S.bag -= fb; S.stock = Math.max(0, S.stock - (c - fb)); }
+function gainTasks(P0) { const w = CX.reward(P0, cuP()); if (!w.res && !w.xp) return; S.bag = (S.bag || 0) + w.res; S.hero.xp = Math.max(S.hero.xp || 0, P0.heroXp) + w.xp; if (w.level > S.hero.level) { S.hero.pointsRes += 4 * (w.level - S.hero.level); S.hero.level = w.level; } }
+// ---- רמות הכפר משותפות עם דף "הכפרים" (header.js TTVil)
+function pushVillage(cel) { if (!window.TTVil || !S) return; TTVil.put(S.villageName, Object.assign({ fields: S.fields, b: S.b, crannies: S.crannies, lvT: S.lvT || Date.now() / 1000 }, cel ? { celEnd: S.thFreeH > 0 ? S.asOf + S.thFreeH * 3600 : 0, celKind: S.celKind } : {})); }
+const lvKey = o => JSON.stringify([o.fields.map(f => [f.t, f.l]).sort((a, b) => a[0] - b[0] || a[1] - b[1]), Object.entries(o.b).filter(e => e[1] > 0).sort(), o.crannies.slice().sort((a, b) => a - b)]);
+function lvCost(a, b) {   // כמה עלה להגיע מרמות a לרמות b; null אם משהו ירד
+  const B = DB.buildings.buildings; let c = 0; const up = (k, x, y) => { for (let l = x; l < y; l++) c += (B[k] && B[k].levels[l] || { cost_total: 0 }).cost_total; return y >= x; }; let ok = true;
+  for (const k of new Set(Object.keys(a.b).concat(Object.keys(b.b)))) if (B[k]) ok = up(k, a.b[k] || 0, b.b[k] || 0) && ok;
+  for (let t = 0; t < 4; t++) { const l = o => o.fields.filter(f => f.t === t).map(f => f.l).sort((x, y) => x - y), x = l(a), y = l(b); if (x.length !== y.length) ok = false; else x.forEach((v, i) => { ok = up(['woodcutter', 'claypit', 'ironmine', 'cropland'][t], v, y[i]) && ok; }); }
+  const ca = a.crannies.slice().sort((x, y) => y - x), cb = b.crannies.slice().sort((x, y) => y - x); if (cb.length < ca.length) ok = false; cb.forEach((v, i) => { ok = up('cranny', ca[i] || 0, v) && ok; });
+  return ok ? c : null;
+}
+function pullVillage() {   // בנית משהו ב"הכפרים"? נכנס לכאן, כולל המשאבים שזה עלה
+  if (!S || !window.TTVil || (S.villagesOwned || 1) > 1) return false; const v = TTVil.get(S.villageName); if (!v || !v.hasFields || !v.b.main_building) return false;
+  const mine = { fields: S.fields, b: S.b, crannies: S.crannies }; if (lvKey(v) === lvKey(mine)) { S.lvT = Math.max(S.lvT || 0, v.lvT); return false; }
+  const c = lvCost(mine, v); const first = !S.lvT && !v.lvT;   // נתונים מלפני החיבור: לוקחים את מי שמתקדם יותר
+  if (first ? c == null : !(v.lvT > (S.lvT || 0) + 0.5)) { if (first ? lvCost(v, mine) != null : S.lvT > v.lvT + 0.5) { S.lvT = S.lvT || Date.now() / 1000; pushVillage(false); } return false; }
+  rollTo(Date.now() / 1000); const P0 = cuP(), old = S.crannies.slice(); S.fields = v.fields; S.b = Object.assign({ main_building: 1 }, v.b); S.crannies = v.crannies; 
+  if (c && v.lvBy === 'hand') { payOut(c); gainTasks(P0); }
+  S.lvT = v.lvT || Date.now() / 1000; S.undo = null; save(); $('importChips').innerHTML = `<span class="chip">עודכן מדף "הכפרים"${c && v.lvBy === 'hand' ? ` · ירדו ${nf(c)} משאבים` : ''}</span>`; return true;
 }
 function renderCult(r, P) {
-  const R = r.res, best = R.free, th = P.b.town_hall || 0, tie = Math.max(1.5, best.fin * 0.015), d = k => R[k] ? R[k].fin - best.fin : null, same = k => d(k) != null && d(k) < tie, first = best.log.find(e => e.k === 'cel'), N = r.now;
+  const R = r.res, best = R.free, th = P.b.town_hall || 0, tie = Math.max(0.3, best.fin * 0.004), d = k => R[k] ? Math.max(0, R[k].fin - best.fin) : null, same = k => d(k) != null && d(k) < tie, first = best.log.find(e => e.k === 'cel'), N = r.now;
   const cw = n => n === 1 ? 'חגיגה אחת' : `${n} חגיגות`; let big, sub, win = 'free';
   const thAt = best.log.find(e => e.key === 'town_hall');
   if (P.cp >= P.need) { big = 'נק"ת כבר יש. רק מגורים ומתיישבים.'; sub = 'אל תוציא כלום על חגיגה או מבני תרבות.'; }
@@ -1872,12 +1969,12 @@ function renderCult(r, P) {
   else if (!th) { big = `לבנות עירייה, ואז לחגוג (${cw(best.cels)}).`; sub = `מהיר ב-${cuGap(d('noCel'))} מאשר רק מבני תרבות.${thAt ? ` עירייה: ${cuIn(thAt.time)}.` : ''}${first ? ` חגיגה ראשונה: ${cuIn(first.time)}, כשהכפר מייצר ${Math.round(first.cpv)} נק"ת ליום.` : ''}`; }
   else if (same('celNow')) { big = P.thFree > 0.05 ? 'לחסוך לחגיגה הבאה, ולהתחיל אותה כשהנוכחית נגמרת.' : 'לחסוך לחגיגה ולחגוג ראשון.'; sub = `בלי חגיגות תאחר ב-${cuGap(d('noCel'))}. לבנות קודם מבני תרבות משנה רק ${cuGap(Math.max(0, d('celNow')))} – אותו דבר, אז עדיף הפשוט.`; win = 'celNow'; }
   else { big = 'קודם לבנות, אחר כך לחגוג.'; sub = `לבנות עד ${Math.round(first.cpv)} נק"ת ליום (עכשיו ${Math.round(N.cpv)}), ולחגוג ${cuIn(first.time)}. חיסכון לחגיגה כבר עכשיו מאחר ב-${cuGap(d('celNow'))}. בלי חגיגות בכלל: איחור של ${cuGap(d('noCel'))}.`; }
-  const w = R[win] || best, loc = new Date((S.asOf + w.fin * 3600) * 1000);
-  let h = `<div class="verd"><div class="big">${big}</div><div>${sub}</div><div class="when">הכפר השני מוכן: <b>${cuT(w.fin)}</b> שעון שרת (${cuIn(w.fin)}) · אצלך ${String(loc.getDate()).padStart(2, '0')}.${String(loc.getMonth() + 1).padStart(2, '0')} ${String(loc.getHours()).padStart(2, '0')}:${String(loc.getMinutes()).padStart(2, '0')}</div></div>`;
+  const w = R[win] || best;
+  let h = `<div class="verd"><div class="big">${big}</div><div>${sub}</div></div>`;
   // השוואה
   const NM = { free: ['הסדר הכי מהיר שנמצא', best.cels ? `${cw(best.cels)}${best.th > th ? ` · עירייה ${best.th}` : ''}` : 'בלי חגיגות'], celNow: ['לחסוך לחגיגה ראשון', 'ורק אחריה לבנות'], noCel: ['רק מבני תרבות', 'בלי חגיגות'], thFix: [`להשאיר עירייה ${th}`, ''], thNow: th ? [`להעלות עירייה ל-${th + 1} קודם`, ''] : ['לבנות עירייה קודם כל', 'עם כל הדרישות (בניין ראשי 10, אקדמיה 10)'] };
   const ord = Object.keys(R).sort((a, b) => R[a].fin - R[b].fin || (a === 'free' ? -1 : 1)), mx = Math.max(...ord.map(k => R[k].fin));
-  h += `<div class="card"><h2>כל אפשרות, מתי יש כפר שני</h2>` + ord.map(k => { const o = R[k], df = o.fin - best.fin; return `<div class="opt${k === 'free' ? ' win' : ''}"><span class="nm">${NM[k][0]}<small>${NM[k][1] || (o.cels ? cw(o.cels) : 'בלי חגיגות')}</small></span><span class="bar"><i style="width:${(100 * o.fin / mx).toFixed(1)}%"></i></span><span class="tm">${cuT(o.fin)}<small>${k === 'free' ? cuIn(o.fin) : df < tie ? 'אותו דבר' : '+' + cuGap(df)}</small></span></div>`; }).join('') + '</div>';
+  h += `<div class="card"><h2>כל אפשרות, מתי יש כפר שני</h2>` + ord.map(k => { const o = R[k], df = Math.max(0, o.fin - best.fin); return `<div class="opt${k === 'free' ? ' win' : ''}"><span class="nm">${NM[k][0]}<small>${NM[k][1] || (o.cels ? cw(o.cels) : 'בלי חגיגות')}</small></span><span class="bar"><i style="width:${(100 * o.fin / mx).toFixed(1)}%"></i></span><span class="tm">${cuT(o.fin)}<small>${k === 'free' ? cuIn(o.fin) : df < tie ? 'אותו דבר' : '+' + cuGap(df)}</small></span></div>`; }).join('') + '</div>';
   // תשובות
   const A = []; const days = N.eqGain > 0 ? N.celAdd / N.eqGain : null;
   A.push(['חגיגה אחת מול אותם משאבים במבנים', `חגיגה: +${Math.round(N.celAdd)} נק"ת מיד. מבנים: +${Math.round(N.eqGain)} נק"ת כל יום.`, `${nf(N.celCost)} משאבים בכל אחד.${days ? ` המבנים עוקפים אחרי ${days.toFixed(1)} ימים` : ''}, ונשארים לתמיד. לכן חגיגה טובה קרוב לסוף, ומבנים טובים בהתחלה.${N.W < N.celW ? ` לחגיגה צריך מחסן 8 (יש מקום ל-${nf(N.W)}, צריך ${nf(N.celW)}).` : ''}`]);
@@ -1889,8 +1986,7 @@ function renderCult(r, P) {
     if (rs.length) out.push(`מגורים ${rs[0].from}→10: מתחילים ${cuIn(rs[0].time)}, מוכן ${cuT(rs[rs.length - 1].time + rs[rs.length - 1].h)}`); if (st.length) out.push(`מתיישבים: ${st.map(e => cuT(e.time)).join(' · ')}`);
     A.push(['מתי מגורים ומתיישבים?', c.sets ? (slack > 3 ? `יש ספייר של ${cuGap(slack)} – נק"ת הן מה שמעכב.` : 'במקביל לתרבות. אין ספייר, אל תדחה אותם לסוף.') : 'המתיישבים מוכנים.', `${c.sets ? `נשאר לשלם ${nf(c.resC + c.setC)} משאבים, ומינימום ${dur(c.resH + c.setH)} של בנייה ואימון שאי אפשר לזרז בזהב. ` : ''}${out.join('. ')}`]); }
   h += `<div class="card">` + A.map(a => `<div class="ans"><div class="q">${a[0]}</div><div class="a1">${a[1]}</div><div class="a2">${a[2]}</div></div>`).join('') + '</div>';
-  const sp = cuSteps(w.log), cut = Math.min(sp.length, 14);
-  h += `<div class="card"><h2>הצעדים</h2><p class="note" style="margin:0 0 6px">${w.builds} רמות עד הסוף, בערך ${w.builds + (w.builds % 2)} זהב לסיום מיידי (2 זהב לכל 2 רמות), ועוד 3 לכל סחר. השעות בשעון השרת.<br>בכל שורה, מימין לשמאל: מתי, מה עושים, כמה משאבים זה עולה, וכמה נק"ת יהיו לך אחרי זה (סה"כ · ליום).</p>` + sp.slice(0, cut).map(cuStepHtml).join('') + (sp.length > cut ? `<details><summary>עוד ${sp.length - cut} צעדים</summary>${sp.slice(cut).map(cuStepHtml).join('')}</details>` : '') + '</div>';
+  S.plan = { steps: w.genes, at: Date.now(), name: S.villageName || null }; save(); renderPlan(r);
   $('cuOut').innerHTML = h;
 }
 
@@ -1908,7 +2004,7 @@ $('btnNewServer').addEventListener('click', () => {
   delete $('btnNewServer').dataset.confirm; $('btnNewServer').textContent = 'שרת חדש: התחל מאפס';
   S = freshState($('tribe').value, $('vtype').value.split(',').map(Number));
   S.startEpoch = serverStartEpoch(); S.utcOff = parseFloat($('utcOff').value || '0'); S.asOf = S.startEpoch || Date.now() / 1000;
-  S.got = {}; S.adj = null; S.live = false; S.srcAt = null; save(); renderState(); $('result').classList.add('hidden'); $('cuOut').innerHTML = '';
+  S.got = {}; S.adj = null; S.live = false; S.srcAt = null; save(); renderState(); $('result').classList.add('hidden'); $('cuOut').innerHTML = $('cuPlan').innerHTML = '';
 });
 ['startDate', 'startTime', 'utcOff', 'tribe'].forEach(id => $(id).addEventListener('change', () => { if (!S) S = freshState($('tribe').value, $('vtype').value.split(',').map(Number)); S.startEpoch = serverStartEpoch(); S.utcOff = parseFloat($('utcOff').value || '0'); S.tribe = $('tribe').value; save(); renderState(); }));
 $('btnApplyEdit').addEventListener('click', applyEdit);
@@ -1920,9 +2016,12 @@ try { pullSitePages(); } catch (e) { console.error(e); }
 if (!S || !S.startEpoch) $('setupCard').open = !S;
 fillSetup(); rollTo(Date.now() / 1000);
 // הדף נשאר פתוח: המספרים ממשיכים לזוז עם הזמן (לא בזמן הקלדה)
-const cuLive = () => { if (S && S.live && document.visibilityState === 'visible' && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName || '')) { rollTo(Date.now() / 1000); renderCuForm(); } };
+const cuLive = () => { if (S && S.live && document.visibilityState === 'visible' && !/^(INPUT|SELECT)$/.test((document.activeElement || {}).tagName || '')) { pullVillage(); rollTo(Date.now() / 1000); renderCuForm(); renderPlan(); } };
 setInterval(cuLive, 60000); document.addEventListener('visibilitychange', cuLive);
-renderState();
+try { pullVillage(); } catch (e) { console.error(e); }
+renderState(); renderPlan();
+window.addEventListener('storage', e => { if (e.key === 'tt-cp-v2') { if (pullVillage()) { renderState(); renderPlan(); } } else if (e.key === KEY && e.newValue) { load(); renderState(); renderPlan(); } });
+window.addEventListener('pageshow', e => { if (e.persisted) { load(); pullVillage(); rollTo(Date.now() / 1000); renderState(); renderPlan(); } });
 </script>
 </body>
 </html>

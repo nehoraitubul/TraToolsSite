@@ -155,7 +155,7 @@ tr.mark td { background: var(--cp-soft); color: var(--cp); font-weight: 700; tex
   <div id="tables"></div>
   </section>
 
-  <p class="note" style="margin-top:24px">גרסה 2026-12-24</p>
+  <p class="note" style="margin-top:24px">גרסה 2026-12-25</p>
 </div>
 
 <script src="config.js"></script>
@@ -193,10 +193,12 @@ function load() {
   $('showFields').checked = S.showFields !== false; $('fromMine').checked = S.fromMine !== false; $('showRare').checked = !!S.showRare;
   switchVillage(start, false);
 }
-function save() { try { S.showFields = $('showFields').checked; S.fromMine = $('fromMine').checked; S.showRare = $('showRare').checked; if (V) { V.tribe = $('tribe').value; V.noCranny = $('noCranny').checked; V.FT = FT; } localStorage.setItem(KEY, JSON.stringify(S)); if (window.TSync) TSync.touch(KEY); } catch (e) {} }
+const lvSnap = {};   // מתי הרמות של כפר השתנו ביד – כך "תחילת משחק" יודע לקחת אותן
+function markLevels() { if (!V) return; const k = JSON.stringify(L); if (lvSnap[V.id] != null && lvSnap[V.id] !== k) { V.lvT = Date.now() / 1000; V.lvBy = 'hand'; } lvSnap[V.id] = k; }
+function save() { try { markLevels(); S.showFields = $('showFields').checked; S.fromMine = $('fromMine').checked; S.showRare = $('showRare').checked; if (V) { V.tribe = $('tribe').value; V.noCranny = $('noCranny').checked; V.FT = FT; } localStorage.setItem(KEY, JSON.stringify(S)); if (window.TSync) TSync.touch(KEY); } catch (e) {} }
 function switchVillage(id, render = true) {
   if (V) { V.tribe = $('tribe').value; V.noCranny = $('noCranny').checked; V.FT = FT; }
-  V = S.villages[id]; S.cur = id; L = V.L; FT = V.FT;
+  V = S.villages[id]; S.cur = id; L = V.L; FT = V.FT; lvSnap[id] = JSON.stringify(L);
   $('tribe').value = V.tribe || 'gauls'; $('noCranny').checked = !!V.noCranny;
   $('vName').value = V.name; $('vRole').value = V.role || 'feeder';
   if (render) { save(); renderAll(true); }
@@ -609,6 +611,10 @@ $('vDel').addEventListener('click', () => { if (S.order.length < 2) { alert('ז�
 $('jumpSel').addEventListener('change', e => { const el = document.getElementById('b-' + e.target.value); if (el) el.scrollIntoView({ behavior: 'smooth' }); e.target.value = ''; });
 $('toTop').addEventListener('click', () => window.scrollTo({ top: 0, behavior: 'smooth' }));
 load(); renderAll(true);
+// שינוי בדף אחר (תחילת משחק, ייבוא) מופיע כאן מיד, ולא נדרס
+function reloadShared() { const cur = S.cur; V = null; load(); if (S.villages[cur]) { V = null; switchVillage(cur, false); } renderAll(true); }
+window.addEventListener('storage', e => { if (e.key === KEY && e.newValue) reloadShared(); });
+window.addEventListener('pageshow', e => { if (e.persisted) reloadShared(); });
 </script>
 </body>
 </html>
