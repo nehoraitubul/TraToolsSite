@@ -1390,13 +1390,14 @@ function CULT(db, WALL_KEY) {
     const snap = x => Object.assign({}, x, { F: x.F.map(a => a.slice()), lv: Object.assign({}, x.lv), cr: x.cr.slice(), done: x.done.slice() });
     let cur = s; const opts = CPB(C).concat(['f:0', 'f:1', 'f:2', 'f:3']);
     for (let i = 0; i < n; i++) {
-      let best = null; for (const k of opts) { const t = snap(cur); const c0 = t.stock + t.bag, v0 = t.cpv; const ok = k === 'cr' ? cranny(Cx, t, true) : k[1] === ':' ? field(Cx, t, +k[2], true) : building(Cx, t, k, true); if (!ok) continue; const cost = c0 - t.stock - t.bag, dv = t.cpv - v0 + (t.inc - cur.inc) * 0.012; const r = cost <= 0 ? 1e9 - cost : dv / cost; if (!best || r > best.r) best = { r, k, t }; }
+      // מחיר לנק"ת כמו ב"הכפרים": אם ההמשך של אותו מבנה מוזיל (שוק 13 ואז 14), הצעד הראשון מדורג לפי המחיר של שניהם ביחד
+      let best = null; for (const k of opts) { const t = snap(cur); const c0 = t.stock + t.bag, v0 = t.cpv; let r = -1, t1 = null; for (let d = 0; d < 3; d++) { const ok = k === 'cr' ? cranny(Cx, t, true) : k[1] === ':' ? field(Cx, t, +k[2], true) : building(Cx, t, k, true); if (!ok) break; if (!d) t1 = snap(t); const cost = c0 - t.stock - t.bag, dv = t.cpv - v0 + (t.inc - cur.inc) * 0.012; r = Math.max(r, cost <= 0 ? 1e9 - cost : dv / cost); } if (t1 && (!best || r > best.r)) best = { r, k, t: t1 }; }
       if (!best) break; out.push(best.k); cur = best.t; cur.stock = 1e9;
     }
     return out;
   }
   // הציון: שעות עד הכפר השני. בין שתי דרכים באותו זמן – זו שמשאירה יותר משאבים ופחות צעדים
-  const value = (C, seq) => { const r = run(C, seq); return r.fin === Infinity ? 1e6 : r.fin - Math.min(1, (r.s.stock + r.s.bag) * 1e-5) + 0.004 * r.s.builds; };
+  const value = (C, seq) => { const r = run(C, seq); return r.fin === Infinity ? 1e6 : r.fin - Math.min(1, (r.s.stock + r.s.bag) * 1e-5) + 0.015 * r.s.builds; };
   // fam: {head:[...צעדים קבועים בהתחלה], ban:Set}
   function search(C, fam, order, iters, seed, seeds, tune) {
     const T0 = (tune && tune.T0) || 3, NS = (tune && tune.ns) || 3;
@@ -1409,6 +1410,8 @@ function CULT(db, WALL_KEY) {
       const q = []; if (rm === 0) q.push(...Rs(res10), ...Ss); q.push(...o.slice(0, K)); for (let i = 0; i < th; i++) if (ok('town_hall')) q.push('town_hall'); if (rm === 1) q.push(...Rs(res10), ...Ss);
       let j = K; for (let c = 0; c < 9; c++) { if (ok('cel')) q.push('cel'); q.push(...o.slice(j, j + gap)); j += gap; if (rm === 2) { q.push('res', 'res'); } } if (rm === 2) q.push(...Rs(res10), ...Ss); cand.push(q);
     }
+    // הסדר הפשוט: מבנים מהזול ליקר, ומתי באמצע לקנות את המתיישבים. עוברים על כל האפשרויות
+    if (!res10) for (let K = 0; K <= Math.min(24, o.length); K++) for (let i = 0; i <= (sets > 0 ? K : 0); i++) for (let j = i; j <= (sets > 1 ? K : i); j++) for (const nc of ok('cel') ? [1, 0] : [0]) { const q = o.slice(0, i); if (sets > 0) q.push('set'); q.push(...o.slice(i, j)); if (sets > 1) q.push(...Array(sets - 1).fill('set')); q.push(...o.slice(j, K)); if (nc) q.push('cel'); cand.push(q); }
     let sc = cand.map(q => ({ q, v: score(q) })).sort((a, b) => a.v - b.v).slice(0, NS); let best = sc[0];
     const per = Math.floor(iters / sc.length);
     for (const st of sc) {

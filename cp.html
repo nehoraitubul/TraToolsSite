@@ -189,6 +189,7 @@ function load() {
   } catch (e) {}
   S.order = S.order.filter(id => S.villages[id]);
   if (!S.order.length) { const v = newVillage('m1', 'הכפר שלי'); S.villages[v.id] = v; S.order = [v.id]; }
+  if (S.order.length === 1) { const v = S.villages[S.order[0]]; if (v.role === 'feeder' && !v.roleSet) v.role = 'other'; }
   const start = S.def && S.villages[S.def] ? S.def : (S.cur && S.villages[S.cur] ? S.cur : S.order[0]);
   $('showFields').checked = S.showFields !== false; $('fromMine').checked = S.fromMine !== false; $('showRare').checked = !!S.showRare;
   switchVillage(start, false);
@@ -605,7 +606,7 @@ function importBundle(r) {   // r = {pages, tiles, symbols, obs?} – מ-HAR א�
 // הייבוא (קובץ / תוסף) נעשה בסרגל לכל האתר – header.js TTData
 ['tribe', 'noCranny', 'showFields', 'fromMine', 'showRare'].forEach(id => $(id).addEventListener('change', () => { save(); renderAll(true); }));
 $('vName').addEventListener('change', () => { V.name = $('vName').value.trim() || V.name; $('vName').value = V.name; save(); renderTabs(); });
-$('vRole').addEventListener('change', () => { V.role = $('vRole').value; save(); renderAll(false); });
+$('vRole').addEventListener('change', () => { V.role = $('vRole').value; V.roleSet = true; save(); renderAll(false); });
 $('vDef').addEventListener('click', () => { S.def = S.def === S.cur ? null : S.cur; save(); renderTabs(); });
 $('vDel').addEventListener('click', () => { if (S.order.length < 2) { alert('זה הכפר היחיד.'); return; } if (!confirm(`למחוק את "${V.name}" מהדף? (לא נוגע במשחק)`)) return; const id = S.cur; delete S.villages[id]; S.order = S.order.filter(x => x !== id); if (S.def === id) S.def = null; V = null; switchVillage(S.order[0]); });
 $('jumpSel').addEventListener('change', e => { const el = document.getElementById('b-' + e.target.value); if (el) el.scrollIntoView({ behavior: 'smooth' }); e.target.value = ''; });

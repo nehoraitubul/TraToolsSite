@@ -599,6 +599,7 @@ const TTData = (function () {
       for (const row of cpInfo.villages) { const v = (row.did && S.villages[row.did]) || Object.values(S.villages).find(x => x.name === row.name); if (!v) continue; v.cpGame = row.cpPerDay; if (row.th) { v.L = v.L || {}; v.L.town_hall = row.th; } setCel(v, cpInfo, row.celebrationLeftH || 0, null); }
       msg.push(`תרבות ${cpInfo.totalCpPerDay} ליום${nCel.size ? ` · 🎉 ${nCel.size === 1 ? 'חגיגה אחת רצה' : nCel.size + ' חגיגות רצות'}` : ''}`);
     }
+    if (S.order.length === 1) { const V = S.villages[S.order[0]]; if (V.role === 'feeder' && !V.roleSet) V.role = 'other'; }   // כפר יחיד הוא לא פידר: בלי החוקים של פידר (נקיקים חדשים ושדות מותרים)
     if (!S.cur || !S.villages[S.cur]) S.cur = S.order[0] || null;
     try { localStorage.setItem(CPKEY, JSON.stringify(S)); touch(CPKEY); } catch (e) {}
     try {   // לדפים עם מצב משלהם (תחילת משחק): הדף האחרון מכל סוג לכל כפר, גם אם הגיעו בייבואים שונים (התוסף שולח בכל פעם רק את החדש)
