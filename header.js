@@ -548,7 +548,7 @@ const TTData = (function () {
     try { if (window.TSync) TSync.mapChanged(M); } catch (e) {}
     return { n, del, oases: tiles.filter(t => isOasis(t.kind)).length, el: tiles.filter(t => t.animals && t.animals.elephant).length };
   }
-  function applyPages(pages) {   // כמו "ייבוא" בדף הכפרים: שדות, מבנים, מלאי, ייצור, כוחות (כולל חיות), תרבות, גיבור
+  function applyPages(pages, again) {   // כמו "ייבוא" בדף הכפרים: שדות, מבנים, מלאי, ייצור, כוחות (כולל חיות), תרבות, גיבור
     pages = (pages || []).filter(p => p && p.type).slice().sort((a, b) => (a.seen || 0) - (b.seen || 0));
     if (!pages.length) return [];
     let S = null; try { S = JSON.parse(localStorage.getItem(CPKEY) || 'null'); } catch (e) {}
@@ -602,14 +602,15 @@ const TTData = (function () {
     try {   // לדפים עם מצב משלהם (תחילת משחק): הדף האחרון מכל סוג לכל כפר, גם אם הגיעו בייבואים שונים (התוסף שולח בכל פעם רק את החדש)
       const now = Date.now(), pk = p => p.type + '@' + (TImport.SOLO.test(p.type) ? '' : p.activeDid ?? p.villageName ?? ''), keep = {}; let old = null; try { old = JSON.parse(localStorage.getItem(LASTKEY) || 'null'); } catch (e) {}
       for (const p of (old && old.pages) || []) keep[pk(p)] = Object.assign({ imp: old.at }, p);
-      for (const p of pages) { const o = keep[pk(p)]; if (o && o.seen && p.seen && o.seen >= p.seen) continue; keep[pk(p)] = Object.assign({}, p, { imp: now }); }
+      for (const p of pages) { const o = keep[pk(p)]; if (o && o.seen && p.seen && (again ? o.seen > p.seen : o.seen >= p.seen)) continue;   // אותו קובץ שמועלה שוב כן נקרא מחדש
+        keep[pk(p)] = Object.assign({}, p, { imp: now }); }
       localStorage.setItem(LASTKEY, JSON.stringify({ at: now, pages: Object.values(keep).sort((a, b) => (a.seen || 0) - (b.seen || 0)) }));
     } catch (e) {}
     return msg;
   }
   function apply(b, replace) {   // מחזיר הודעה אחת לכל מה שנכנס
     const parts = [];
-    const pm = applyPages(b.pages); if (pm.length) parts.push(pm.join(' · '));
+    const pm = applyPages(b.pages, replace); if (pm.length) parts.push(pm.join(' · '));
     const mt = mergeTiles(b.tiles, b.symbols, replace); if (mt.err) parts.push(mt.err); else if (mt.n || mt.del) parts.push(`מפה: ${mt.n} משבצות חדשות, ${mt.oases} נאות, ${mt.el} עם פילים${mt.del ? ` · נמחקו ${mt.del} נאות ישנות שלא היו בסריקה` : ''}`);
     const no = mergeObs(b.obs); if (no) parts.push(`${no} תצפיות חיות`);
     return parts.join(' · ');
