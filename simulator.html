@@ -1548,7 +1548,7 @@ function applyImport(results) {
     } else if (r.type === 'reports') {
       const names = Object.keys(r.byVillage);
       const v = r.byVillage[S.villageName] || r.byVillage[names[0]];
-      if (v) { S.raid = { fill: v.fill, lootPerHour: Math.round(v.lootPerHour24) }; chips.push(`דוחות: ${r.raids.length}, חוזרים ${Math.round((v.fill || 0) * 100)}% מלאים, ${nf(v.lootPerHour24)}/שעה ב-24 השעות האחרונות`); }
+      if (v) { S.raid = { fill: v.fill, lootPerHour: Math.round(v.lootPerHour24) }; chips.push(`בזיזות: ${v.raids}, חוזרים ${Math.round((v.fill || 0) * 100)}% מלאים, ${nf(Math.round(v.lootPerHour24))} לשעה ${r.spanH && r.spanH < 20 ? `לפי ${r.spanH.toFixed(1)} שעות בלבד – ייבא עוד עמודי דוחות כדי לכלול לילה` : 'ב-24 השעות האחרונות'}${r.adv24 ? ` · הרפתקאות בנפרד: ${nf(r.adv24)}` : ''}`); }
     }
   }
   // שעון השרת התגלה אחרת ממה שהונח → שעת הפתיחה שהוקלדה היא בשעון השרת, אז היא זזה איתו

@@ -279,6 +279,28 @@
     out.byVillage = byV;
     return out;
   }
+  // עמוד דוחות מהמשחק: כל שורה עם מספר דוח. הרפתקאות נספרות לבד (הולכות לתיק הגיבור, לא בזיזה)
+  function parseReportsHtml(html, si) {
+    const out = { type: 'reports', raids: [], adv: [] }, base = si.serverEpoch || 0;
+    for (const row of html.match(/<tr\b[\s\S]*?<\/tr>/g) || []) {
+      const id = row.match(/name="ids\[\]" value="(\d+)"/); if (!id) continue;
+      const when = clean(unent((row.match(/<td class="dat">([\s\S]*?)<\/td>/) || [])[1] || '')).trim(), ageH = ageHours(when, si.serverClock), t = ageH == null || !base ? null : base - ageH * 3600;
+      const info = clean(unent((row.match(/<img[^>]*title="([^"]*)"[^>]*class="reportInfo/) || [])[1] || ''));
+      if (/iReport21\b/.test(row) || /דוח הרפתקה/.test(row)) { const g = info.match(/([\d.,]+)\s*$/); out.adv.push({ id: id[1], t, loot: g ? +g[1].replace(/\D/g, '') : 0 }); continue; }
+      const sub = clean(unent((row.match(/<a href="\?id=[^>]*>([\s\S]*?)<\/a>/) || [])[1] || '').replace(/<[^>]+>/g, '')).trim(), k = sub.search(/\s(?:בוזז|תקף)\s/); if (k < 1) continue;
+      const m = info.match(/^\s*(\d+)\s*\/\s*(\d+)\s*$/); out.raids.push({ id: id[1], t, village: sub.slice(0, k).trim(), loot: m ? +m[1] : null, cap: m ? +m[2] : null });
+    }
+    return raidStats(out, base);
+  }
+  function raidStats(out, now) {   // ממוצע לשעה: על 24 השעות האחרונות, או רק על הזמן שהעמודים מכסים אם הוא קצר יותר
+    const all = out.raids.concat(out.adv).filter(r => r.t != null), span = all.length ? Math.max(0, (now - Math.min(...all.map(r => r.t))) / 3600) : 0, H = Math.max(0.5, Math.min(24, span)), byV = {};
+    for (const r of out.raids) {
+      const v = byV[r.village] = byV[r.village] || { raids: 0, withNumbers: 0, loot: 0, cap: 0, loot24: 0, raids24: 0 }; v.raids++;
+      if (r.loot != null) { v.withNumbers++; v.loot += r.loot; v.cap += r.cap; if (r.t != null && now - r.t <= H * 3600 + 60) { v.loot24 += r.loot; v.raids24++; } }
+    }
+    for (const k in byV) { const v = byV[k]; v.fill = v.cap ? v.loot / v.cap : null; v.lootPerHour24 = v.loot24 / H; }
+    out.byVillage = byV; out.spanH = H; out.adv24 = out.adv.filter(r => r.t != null && now - r.t <= H * 3600 + 60).reduce((a, r) => a + r.loot, 0); out.nRaids = out.raids.length; return out;
+  }
   // "היום, 18:12" / "אתמול, 23:01" / "שלשום, 09:00" / "08.10.26, 22:42" -> hours before now (server clock HH:MM)
   function ageHours(when, nowClock) {
     const m = when.match(/(\d{1,2}):(\d{2})/); if (!m) return null;
@@ -308,7 +330,7 @@
       case 'cp_html': return parseCpHtml(text);
       case 'townhall': return parseTownHall(text);
       case 'troops_html': return parseTroops(htmlToText(text));
-      case 'reports_html': { const x = htmlToText(text); const si = serverInfo(text); return Object.assign(parseReports(x, si.serverClock), si); }
+      case 'reports_html': { const si = serverInfo(text); if (si.serverEpoch && /name="ids\[\]"/.test(text)) { const R = Object.assign(parseReportsHtml(text, si), si); if (R.raids.length || R.adv.length) return R; } const x = htmlToText(text); return Object.assign(parseReports(x, si.serverClock), si); }
       case 'troops': return parseTroops(text);
       case 'reports': { const si = serverInfo(text); return Object.assign(parseReports(text, si.serverClock), si); }
       default: return { type: kind };
@@ -386,11 +408,15 @@
         } else if (mime === 'text/html' && !/crossdomain/.test(url)) {
           const r = parse(body); if (!r || r.type === 'unknown' || r.type === 'html-unknown') continue;
           r.url = url; r.seen = when; const key = r.type + '@' + (SOLO.test(r.type) ? '' : r.villageName || '');
-          if (!latest[key] || latest[key].seen < when) latest[key] = r;
+          if (r.type === 'reports' && r.adv && latest[key] && latest[key].adv) {   // כמה עמודי דוחות = רשימה אחת, בלי כפולים
+            const a = latest[key], add = (x, y) => { const h = new Set(x.map(q => q.id)); return x.concat(y.filter(q => !h.has(q.id))); }; r.raids = add(a.raids, r.raids); r.adv = add(a.adv, r.adv);
+            if (a.seen > when) { r.seen = a.seen; r.serverEpoch = a.serverEpoch; r.serverClock = a.serverClock; } raidStats(r, r.serverEpoch); latest[key] = r;
+          } else if (!latest[key] || latest[key].seen < when) latest[key] = r;
         }
       } catch (err) { out.errors.push(String(err).slice(0, 120)); }
     }
     out.pages = Object.values(latest).sort((a, b) => a.seen - b.seen);
+    for (const p of out.pages) if (p.type === 'reports' && p.adv) { p.raids = []; p.adv = []; }   // הסיכום מספיק, הרשימה סתם תופסת מקום
     out.tiles = Object.values(out.tiles);
     // מאיזה שרת הקובץ: הכתובת של הבקשות למשחק (ts10.x1.america.travian.com) והשם מה-<title> (America 10)
     const hc = {}; for (const e of entries) { const m = String(e.request && e.request.url || '').match(/^https?:\/\/([^\/:]+\.travian\.[a-z.]+)\//i); if (m && !/^(www|support|lobby|cdn|gpack|login|identity)\./i.test(m[1])) hc[m[1].toLowerCase()] = (hc[m[1].toLowerCase()] || 0) + 1; }
