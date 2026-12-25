@@ -1328,7 +1328,7 @@ function CULT(db, WALL_KEY) {
     if (addNew && (i < 0 || lo >= 3)) { s.cr.push(0); i = s.cr.length - 1; lo = 0; }
     const c0 = s.cpv; let g = 0;
     do { const l = s.cr[i]; if (l >= 10) break; const L = B.cranny.levels[l]; if (!ensureStore(C, s, L.cost, optional, 1) || !ensureCrop(C, s, L.pop_inc, 'cranny', l + 1, optional, 1) || !waitPay(C, s, L.cost_total, s.busy, optional)) { if (s.cr[i] === 0) s.cr.splice(i, 1); return g > 0; }
-      s.cr[i]++; s.pop += L.pop_inc; s.cpv += L.cp_inc; s.builds++; rates(C, s); const got = collect(C, s, 'cranny'); s.log && push(s, { k: 'b', key: 'cranny', from: l, to: l + 1, cost: L.cost_total, got }); } while (s.cpv <= c0 && ++g < 4);
+      s.cr[i]++; s.pop += L.pop_inc; s.cpv += L.cp_inc; s.builds++; rates(C, s); const got = collect(C, s, 'cranny'); s.log && push(s, { k: 'b', key: 'cranny', ci: i, from: l, to: l + 1, cost: L.cost_total, got }); } while (s.cpv <= c0 && ++g < 4);
     return true;
   }
   function celebrate(C, s, great) {
@@ -1611,7 +1611,7 @@ function renderState() {
     ['מבנים', bl + (S.crannies.length ? ` · נקיקים ${S.crannies.join(',')}` : '')],
     ['משאבים', `${nf(S.stock)} במחסן + ${nf(S.bag)} בתיק`],
     ['נק"ת', `${nf(S.cp)} מתוך ${nf(thr)} · הכפר מייצר ${d.cpv}/יום${S.cpvImported ? ` (במשחק: ${S.cpvImported})` : ''}`],
-    ['גיבור', `רמה ${S.hero.level}, ${S.hero.pointsRes} נק' במשאבים · ייצור ${nf(d.inc)}/שעה סה"כ`],
+    ['גיבור', `רמה ${S.hero.level}, ${S.hero.pointsRes} נק' במשאבים · ייצור ${nf(Math.round(CX.model(cuP()).inc))}/שעה סה"כ`],
     ['חיילים', `${S.troops} ${cfg.raidUnit ? (UNITS[cfg.raidUnit.name] || cfg.raidUnit.name) : ''}${S.settlers ? ` · ${S.settlers} מתיישבים` : ''}`],
     ['בזיזות', S.raid?.fill != null ? `חוזרים ${Math.round(S.raid.fill * 100)}% מלאים · ${nf(S.raid.lootPerHour)}/שעה` : 'אין דוחות (מניח 50% מלאים, 0 לוט)'],
     ['טיימרים', `${S.thFreeH > 0 ? `חגיגה עוד ${dur(S.thFreeH)}` : 'עירייה פנויה'} · ${S.resBusyH > 0 ? `מגורים בבנייה עוד ${dur(S.resBusyH)}` : 'תור בנייה פנוי'}`],
@@ -1847,15 +1847,20 @@ function cuSteps(log) {   // מאחדים רמות רצופות של אותו מ
   const out = []; const why = e => e.why ? (e.why === 'יבול פנוי' || e.why === 'מחסן' || e.why === 'אסם' ? `בשביל ${e.why === 'יבול פנוי' ? 'יבול פנוי' : 'מקום ב' + e.why}` : `דרישה ל${NAMES[e.why] || e.why}`) : '';
   for (const e of log) {
     const l = out[out.length - 1];
-    if (l && e.k === 'b' && l.k === 'b' && e.key === 'cranny' && l.key === 'cranny' && e.time - l.t1 < 3) { l.n++; l.many = true; l.cost += e.cost; l.t1 = e.time; l.end = e; l.got += e.got || 0; continue; }
+    if (l && e.k === 'b' && l.k === 'b' && e.key === 'cranny' && l.key === 'cranny' && e.time - l.t1 < 3) { const p = l.parts.find(q => q.ci === e.ci); if (p) p.to = e.to; else l.parts.push({ ci: e.ci, from: e.from, to: e.to }); l.n++; l.cost += e.cost; l.t1 = e.time; l.end = e; l.got += e.got || 0; continue; }
     if (l && e.k === 'b' && l.k === 'b' && l.key === e.key && l.to === e.from && e.time - l.t1 < 1.5) { l.to = e.to; l.cost += e.cost; l.t1 = e.time; l.end = e; l.got += e.got || 0; continue; }
     if (l && e.k === 'field' && l.k === 'field' && l.key === e.key && l.from === e.from && e.time - l.t1 < 1.5) { l.n++; l.cost += e.cost; l.t1 = e.time; l.end = e; l.got += e.got || 0; continue; }
-    out.push({ k: e.k, key: e.key, from: e.from, to: e.to, n: 1, cost: e.cost, time: e.time, t1: e.time, end: e, got: e.got || 0, why: why(e), add: e.add, great: e.great, h: e.h, num: e.k === 'set' ? e.n : 0 });
+    out.push({ k: e.k, key: e.key, from: e.from, to: e.to, n: 1, cost: e.cost, time: e.time, t1: e.time, end: e, got: e.got || 0, why: why(e), add: e.add, great: e.great, h: e.h, num: e.k === 'set' ? e.n : 0, parts: e.key === 'cranny' ? [{ ci: e.ci, from: e.from, to: e.to }] : null });
   }
   return out;
 }
+function cuCrannies(parts) {   // נקיק חדש או קיים, כל אחד מאיזו רמה לאיזו
+  const old = S.crannies.length, nm = p => p.ci >= old ? (p.from ? `הנקיק החדש (${p.ci + 1})` : `לבנות נקיק חדש (${p.ci + 1})`) : 'נקיק קיים', m = new Map();
+  for (const p of parts) { const t = p.ci >= old && !p.from ? `${nm(p)} עד רמה ${p.to}` : `${nm(p)} ${p.from}→${p.to}`; m.set(t, (m.get(t) || 0) + 1); }
+  return [...m].map(([t, n]) => t + (n > 1 ? ` ×${n}` : '')).join(' · ');
+}
 function cuStepHtml(x) {
-  const n = x.k === 'cel' ? `🎉 חגיגה ${x.great ? 'גדולה' : 'קטנה'} (+${nf(x.add)} נק"ת)` : x.k === 'set' ? `🧳 מתיישב ${x.num} (${dur(x.h)})` : x.k === 'res' ? `${NAMES[x.key]} ${x.from}→${x.to} (${dur(x.h)})` : x.many ? `נקיקים: ${x.n} רמות (כל נקיק עד 3)` : `${NAMES[x.key] || x.key}${x.n > 1 ? ` ×${x.n}` : ''} ${x.from}→${x.to}`;
+  const n = x.k === 'cel' ? `🎉 חגיגה ${x.great ? 'גדולה' : 'קטנה'} (+${nf(x.add)} נק"ת)` : x.k === 'set' ? `🧳 מתיישב ${x.num} (${dur(x.h)})` : x.k === 'res' ? `${NAMES[x.key]} ${x.from}→${x.to} (${dur(x.h)})` : x.parts ? cuCrannies(x.parts) : `${NAMES[x.key] || x.key}${x.n > 1 ? ` ×${x.n}` : ''} ${x.from}→${x.to}`;
   return `<div class="st ${x.k}"><span class="w">${x.time < 0.05 ? 'עכשיו' : cuT(x.time)}</span><span><span class="n">${n}</span>${x.why ? ` <span class="x">${x.why}</span>` : ''}${x.got ? ` <span class="chip c">+${nf(x.got)} ממשימות</span>` : ''}</span><span class="c">${nf(x.cost)}</span><span class="r">${nf(x.end.cp)} נק"ת · ${Math.round(x.end.cpv)}/יום</span></div>`;
 }
 function renderCult(r, P) {
@@ -1885,7 +1890,7 @@ function renderCult(r, P) {
     A.push(['מתי מגורים ומתיישבים?', c.sets ? (slack > 3 ? `יש ספייר של ${cuGap(slack)} – נק"ת הן מה שמעכב.` : 'במקביל לתרבות. אין ספייר, אל תדחה אותם לסוף.') : 'המתיישבים מוכנים.', `${c.sets ? `נשאר לשלם ${nf(c.resC + c.setC)} משאבים, ומינימום ${dur(c.resH + c.setH)} של בנייה ואימון שאי אפשר לזרז בזהב. ` : ''}${out.join('. ')}`]); }
   h += `<div class="card">` + A.map(a => `<div class="ans"><div class="q">${a[0]}</div><div class="a1">${a[1]}</div><div class="a2">${a[2]}</div></div>`).join('') + '</div>';
   const sp = cuSteps(w.log), cut = Math.min(sp.length, 14);
-  h += `<div class="card"><h2>הצעדים</h2><p class="note" style="margin:0 0 6px">${w.builds} רמות עד הסוף, בערך ${w.builds + (w.builds % 2)} זהב לסיום מיידי (2 זהב לכל 2 רמות), ועוד 3 לכל סחר. השעות בשעון השרת.</p>` + sp.slice(0, cut).map(cuStepHtml).join('') + (sp.length > cut ? `<details><summary>עוד ${sp.length - cut} צעדים</summary>${sp.slice(cut).map(cuStepHtml).join('')}</details>` : '') + '</div>';
+  h += `<div class="card"><h2>הצעדים</h2><p class="note" style="margin:0 0 6px">${w.builds} רמות עד הסוף, בערך ${w.builds + (w.builds % 2)} זהב לסיום מיידי (2 זהב לכל 2 רמות), ועוד 3 לכל סחר. השעות בשעון השרת.<br>בכל שורה, מימין לשמאל: מתי, מה עושים, כמה משאבים זה עולה, וכמה נק"ת יהיו לך אחרי זה (סה"כ · ליום).</p>` + sp.slice(0, cut).map(cuStepHtml).join('') + (sp.length > cut ? `<details><summary>עוד ${sp.length - cut} צעדים</summary>${sp.slice(cut).map(cuStepHtml).join('')}</details>` : '') + '</div>';
   $('cuOut').innerHTML = h;
 }
 
